@@ -13,8 +13,11 @@
 		-Server
 	}
 	# never public, whatever the application would answer
+	# a handle block, so that it wins over the proxy below (a bare `respond` would run after it)
 	@private path /docs /docs/* /internal /internal/* /readyz /fixtures /fixtures/*
-	respond @private 404
+	handle @private {
+		respond 404
+	}
 }
 
 (publicapi) {
