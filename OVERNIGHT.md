@@ -239,6 +239,12 @@ H. ADAPTIVE EVERYWHERE (app and public reader). Add to OVERNIGHT.md.
 
 ---
 
+# Message 7 (received about 2026-12-02 18:47 UTC)
+
+Lead: before any deploy or cutoff decision, read the real time with `date -u`. Never estimate it.
+
+---
+
 # Build session notes (NOT the owner's words)
 
 - Order from messages 2 and 4: W1 first and alone; then W9 with W2 at top priority, then W3, then W8, then W4. W5, W6 and W7 as written in message 1 (W6 only after W1-W5 are merged).
