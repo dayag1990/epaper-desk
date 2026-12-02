@@ -64,9 +64,12 @@ describe("cut-out (rule-based, no AI)", () => {
   });
 
   it("every demo image cuts out inside 10 s without error", async () => {
-    for (const f of readdirSync(site + "img")) {
+    // pictures in sub-folders (the Punjabi stand-ins in img/pa) are demo images too
+    const files = (readdirSync(site + "img", { recursive: true }) as string[]).filter((f) => f.endsWith(".jpg"));
+    expect(files.length).toBeGreaterThanOrEqual(9);
+    for (const f of files) {
       const t0 = performance.now();
-      const r = await new RuleCutoutProvider().cut(demo(f.replace(".jpg", "")));
+      const r = await new RuleCutoutProvider().cut(demo(f.slice(0, -4)));
       expect(performance.now() - t0).toBeLessThan(10000);
       expect(r.confidence).toBeGreaterThanOrEqual(0);
     }
