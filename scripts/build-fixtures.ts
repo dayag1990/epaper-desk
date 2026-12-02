@@ -106,7 +106,7 @@ ${body}
   writeFileSync(join(site, 'rss.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:media="http://search.yahoo.com/mrss/"><channel>
 <title>The Riverton Herald</title><link>${BASE}/</link><description>Stand-in demo feed (fictional)</description><language>en</language>
-${sorted.map(a => `<item><title>${esc(a.headline)}</title><link>${pageUrl(a)}</link><guid isPermaLink="true">${pageUrl(a)}</guid><pubDate>${new Date(a.published).toUTCString()}</pubDate><dc:creator>${esc(a.byline.replace(/^By /, ''))}</dc:creator><category>${a.section}</category><description>${esc(a.subhead)}</description><content:encoded><![CDATA[${a.body.map((b: any) => `<p>${b.text}</p>`).join('')}]]></content:encoded>${a.image ? `<media:content url="${imgUrl(a)}" medium="image" type="image/jpeg"/>` : ''}</item>`).join('\n')}
+${sorted.map(a => `<item><title>${esc(a.headline)}</title><link>${pageUrl(a)}</link><guid isPermaLink="true">${pageUrl(a)}</guid><pubDate>${new Date(a.published).toUTCString()}</pubDate><dc:creator>${esc(a.byline.replace(/^By /, ''))}</dc:creator><category>${a.section}</category><description>${esc(a.subhead)}</description><content:encoded><![CDATA[${a.body.map((b: any) => `<p>${b.text}</p>`).join('')}]]></content:encoded>${a.image ? `<media:content url="${imgUrl(a)}" medium="image" type="image/jpeg"><media:description>${esc(a.image.caption)}</media:description><media:credit>${esc(a.image.credit)}</media:credit></media:content>` : ''}</item>`).join('\n')}
 </channel></rss>
 `);
   writeFileSync(join(site, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>

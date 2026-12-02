@@ -4,6 +4,15 @@
 Start: 2026-11-23 22:58 IST (2026-11-23 17:28 UTC) · Demo-ready target: 2026-11-25 22:58 IST (2026-11-25 17:28 UTC) · Contract deadline: 2026-11-26 22:58 IST (2026-11-26 17:28 UTC) · Hour: 0 of 48 · Block: FLOOR
 
 ## Done                (module · the check that passed)
+- OVERNIGHT RUN v3 · **W1 DONE** (2026-12-02 ~18:15 UTC) · see OVERNIGHT.md (re-read it and this file after any restart)
+  - Snapshot 20261202T172646Z, git tag pre-overnight, images epaper/*:pre-overnight.
+  - Disk: tmp-ta containers, volume, network and two temp folders deleted (owner approval: build leftovers). 81.8 GB freed; 88 % -> 35 %. ops tests 87/87.
+  - demo@formedesk.com = editor of riverton-herald only (password untouched; sign-in as demo not performed: the run has no password). My unpublished test draft on thenpothigai deleted; its e-paper fingerprint is back to the earlier value.
+  - Public names show riverton-herald only; other papers 404.
+  - Frozen edition: riverton-herald 2026-12-03, edition 914a0f09, e-paper cbc74b45, 4 pages 94/90/100/98 %, 8 photo credits printed; fingerprint ops/frozen-edition.fingerprint. Demo photos now 3600x2400 with captions and credits from the feed. "Frost warning" story moved off page 1 (kept type at 9.2). Two intermediate 3 Dec builds set to "superseded" (not deleted).
+  - Tests: all packages and apps pass, editor + admin browser tests pass (layout's 5 s planning test passes only on an unloaded machine: 4.7 s).
+  - W7 Tamil P1 finished on feat/tamil-p1 (not merged; copy paper not created on live: needs unmerged code).
+  - Reader agent of the earlier plan stopped; its work is in worktree wt-reader (feat/reader, commit fb39f1b + uncommitted pdf.js start) for W3.
 - 2026-12-02 evening · client demo prep (owner), PAPER read as thenpothigai:
   - LIVE: https://app.formedesk.com (editor + admin), https://paper.formedesk.com (reader, thenpothigai only); Let's Encrypt certificates valid to 2027-03-02; HTTP redirects to HTTPS; 8100-8102 on localhost; ops desk has no public name (SSH tunnel, RUNBOOK "Public names"). formedesk.com redirects to app.formedesk.com (its DNS moved to this server during the work; certificate issued).
   - Security: forced password change for temporary passwords, wrong-password limits (429 after 5), Secure/HttpOnly cookies, HSTS, /docs /internal /readyz /fixtures answer 404 publicly, server-side fetching and raw jobs refused publicly, both @riverton.example accounts locked.
