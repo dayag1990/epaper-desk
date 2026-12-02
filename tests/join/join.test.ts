@@ -74,6 +74,7 @@ beforeAll(async () => {
 }, 300_000);
 
 afterAll(() => {
+  if (!process.env.KEEP_STACK) sh(`${COMPOSE} stop`); // never leave the throwaway stack running (nothing is deleted)
   console.log("\nSTEP RESULTS\n" + times.map(([n, ok, s]) => `${ok}  ${s.toFixed(1)}s  ${n}`).join("\n"));
 });
 

@@ -3,15 +3,21 @@
 services:
   postgres:
     container_name: epaper-join-postgres
+    # throwaway database: NO log archive (a reused archive folder made every copy fail and the log grew until the disk
+    # filled, 2026-11-29), and it never comes back by itself after a reboot
+    command: !override ["postgres", "-c", "hba_file=/opt/epaper-pg/pg_hba.conf"]
+    restart: "no"
   api:
     image: epaper/api:join
     container_name: epaper-join-api
+    restart: "no"
     ports: !override ["127.0.0.1:8110:8100"]
     volumes: !override ["/srv/epaper/files-join-test:/files", "/srv/epaper/join-editor-dist:/app/apps/editor/dist:ro"] # built by scripts/join-editor-build.sh
     extra_hosts: ["host.docker.internal:host-gateway"]
   worker:
     image: epaper/worker:join
     container_name: epaper-join-worker
+    restart: "no"
     volumes: !override ["/srv/epaper/files-join-test:/files"]
     extra_hosts: ["host.docker.internal:host-gateway"]
   # The demo site's pages link to http://127.0.0.1:8190/..., so each container needs that address to answer.

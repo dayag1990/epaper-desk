@@ -8,3 +8,9 @@ coverage/
 /backup-standin/
 test-results/
 playwright-report/
+
+# private client reference e-papers: never in git (they live outside the repo, in /srv/epaper/fixtures/refs/)
+fixtures/refs/
+*dinakaran*
+*dailythanthi*
+*tamil-refs*

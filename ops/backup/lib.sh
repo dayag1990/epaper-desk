@@ -5,6 +5,7 @@ WAL_DIR=${WAL_DIR:-$DATA/walarchive}
 BASE_DIR=${BASE_DIR:-$DATA/basebackups}
 CODE_DIR=${CODE_DIR:-$DATA/desk}              # the code repository (checked out here)
 ASSETS_DIR=${ASSETS_DIR:-$DATA/demo-assets}    # demo photos: not in git
+REFS_DIR=${REFS_DIR:-$DATA/fixtures/refs}      # private client reference files: not in git, backed up (owner brief)
 SNAP_DIR=${SNAP_DIR:-$DATA/snapshots}   # safety dumps the ops desk takes before a destructive button
 STATUS=${STATUS:-$DATA/backup-status.json}
 LOCKDIR=${LOCKDIR:-/tmp}

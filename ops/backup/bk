@@ -60,7 +60,7 @@ do_push() {
   find "$WAL_DIR" -maxdepth 1 -name '.tmp.*' -mmin +60 -delete 2>/dev/null
   local with_snaps=0
   # code (with its git history, no node_modules/dist: they are rebuilt), the demo photos that git does not carry, the safety dumps
-  for p in "$FILES_DIR" "$WAL_DIR" "$BASE_DIR" "$SNAP_DIR" "$CODE_DIR" "$ASSETS_DIR"; do [ -d "$p" ] && paths+=("$p"); done
+  for p in "$FILES_DIR" "$WAL_DIR" "$BASE_DIR" "$SNAP_DIR" "$CODE_DIR" "$ASSETS_DIR" "$REFS_DIR"; do [ -d "$p" ] && paths+=("$p"); done
   [ -d "$SNAP_DIR" ] && with_snaps=1
   [ -f "$CONFIG_COPY" ] && paths+=("$CONFIG_COPY")
   out=$(timeout -k 15 "$PUSH_TIMEOUT" restic backup --host epaper --tag auto --skip-if-unchanged \

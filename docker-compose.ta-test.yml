@@ -5,15 +5,21 @@
 services:
   postgres:
     container_name: tmp-ta-postgres
+    # throwaway database: NO log archive (a reused archive folder made every copy fail and the log grew until the disk
+    # filled, 2026-11-29), and it never comes back by itself after a reboot
+    command: !override ["postgres", "-c", "hba_file=/opt/epaper-pg/pg_hba.conf"]
+    restart: "no"
   api:
     image: tmp-ta-api:ta
     container_name: tmp-ta-api
+    restart: "no"
     ports: !override ["127.0.0.1:8111:8100"]
     volumes: !override ["/srv/epaper/files-ta-tmp:/files"]
     extra_hosts: ["host.docker.internal:host-gateway"]
   worker:
     image: tmp-ta-worker:ta
     container_name: tmp-ta-worker
+    restart: "no"
     volumes: !override ["/srv/epaper/files-ta-tmp:/files"]
     extra_hosts: ["host.docker.internal:host-gateway"]
   # The site's pages link to http://127.0.0.1:8190/..., so each container needs that address to answer (same trick as docker-compose.join-test.yml).

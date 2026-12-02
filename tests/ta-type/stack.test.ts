@@ -1,7 +1,6 @@
 // Tamil demo through the real API + worker, in a THROWAWAY compose project (tmp-ta, API on 127.0.0.1:8111). The live project is never touched.
 //   pnpm exec vitest run -c vitest.stack.config.ts tests/ta-type/stack
-// Brings the stack up itself (images tmp-ta-api:ta, tmp-ta-worker:ta are built from this checkout by compose on first use) and leaves it
-// running for the next run; remove it with:  BACKUP_ROOT=/srv/epaper/ta-tmp-root docker compose -p tmp-ta -f docker-compose.yml -f docker-compose.ta-test.yml down -v
+// Brings the stack up itself (images tmp-ta-api:ta, tmp-ta-worker:ta are built from this checkout by compose on first use) and stops its containers afterwards (KEEP_STACK=1 leaves them running); remove it with:  BACKUP_ROOT=/srv/epaper/ta-tmp-root docker compose -p tmp-ta -f docker-compose.yml -f docker-compose.ta-test.yml down -v
 // Covers: GET /fonts, 40 Tamil articles synced through the wizard/RSS source, 8 section pages auto-planned from the template set, the screen PDF made
 // by the worker's Chromium (fonts embedded, text exact), and the IDML export (job, write-once store, download, structural validation).
 import { execSync } from "node:child_process";
@@ -9,7 +8,7 @@ import { createRequire } from "node:module";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import sharp from "sharp";
 import { validateIdml } from "../../packages/idml/dist/index.js";
 import { pdfFonts, pdfWords, squash } from "./lib/pdf.js";
@@ -27,6 +26,9 @@ const PW = { owner: `pw-${rnd()}`, ana: `pw-${rnd()}` };
 const EMAIL = (n: string) => `${n}-${run}@test.example`;
 const JSZip = createRequire(new URL("../../packages/idml/package.json", import.meta.url))("jszip") as typeof import("../../packages/idml/node_modules/jszip");
 const SECTIONS = ["முதல் பக்கம்", "தமிழ்நாடு", "சென்னை", "இந்தியா", "உலகம்", "வணிகம்", "விளையாட்டு", "சினிமா"];
+
+// never leave the throwaway stack running: containers are stopped (nothing is deleted); KEEP_STACK=1 keeps them up
+afterAll(() => { if (!process.env.KEEP_STACK) sh(`${COMPOSE} stop`); }, 120_000);
 
 async function call(method: string, path: string, o: { cookie?: string; body?: unknown } = {}) {
   const headers: Record<string, string> = {};
