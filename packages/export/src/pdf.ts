@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { chromium, type Browser } from "playwright";
+import { chromium, type Browser, type Page } from "playwright";
 import { PDFDocument } from "pdf-lib";
 import type { Article, PageDoc } from "@epaper/core";
 import { SCREEN_IMAGES, recompressPdfImages, type ScreenImageOptions } from "./pdf-images.js";
@@ -66,7 +66,7 @@ html,body{margin:0;background:#fff}
  * The done-when is 0.1 mm, so the boxes are set to the exact size, keeping the page top where Chromium drew it
  * (the sub-point difference is added below the page, which is paper-coloured).
  */
-async function exactBoxes(raw: Buffer, w_mm: number, h_mm: number): Promise<Buffer> {
+export async function exactBoxes(raw: Buffer, w_mm: number, h_mm: number): Promise<Buffer> {
   const pt = (m: number) => Math.round((m * 72 * 1000) / 25.4) / 1000;
   const w = pt(w_mm), h = pt(h_mm);
   const doc = await PDFDocument.load(raw, { updateMetadata: false });
@@ -85,7 +85,8 @@ async function exactBoxes(raw: Buffer, w_mm: number, h_mm: number): Promise<Buff
   return Buffer.from(await doc.save({ useObjectStreams: false }));
 }
 
-async function printPdf(browser: Browser, html: string, w_mm: number, h_mm: number, images: ScreenImageOptions | false): Promise<Buffer> {
+/** Print the HTML in Chromium, fonts loaded first. `beforePrint` may adjust pictures after the page is laid out. */
+export async function chromiumPdf(browser: Browser, html: string, w_mm: number, h_mm: number, beforePrint?: (page: Page) => Promise<void>): Promise<Buffer> {
   const ctx = await browser.newContext();
   try {
     const page = await ctx.newPage();
@@ -94,11 +95,16 @@ async function printPdf(browser: Browser, html: string, w_mm: number, h_mm: numb
     // faces load lazily: ask for each one, then wait, so the PDF is never printed with a fallback font
     // (also reads every cut-out photo's outline, so the PDF wraps text round it exactly as the editor does)
     await page.evaluate(domReady);
-    const raw = await page.pdf({ width: mm(w_mm), height: mm(h_mm), preferCSSPageSize: true, printBackground: true, margin: { top: "0", right: "0", bottom: "0", left: "0" } });
-    return await exactBoxes(images ? (await recompressPdfImages(raw, images)).bytes : raw, w_mm, h_mm);
+    await beforePrint?.(page);
+    return await page.pdf({ width: mm(w_mm), height: mm(h_mm), preferCSSPageSize: true, printBackground: true, margin: { top: "0", right: "0", bottom: "0", left: "0" } });
   } finally {
     await ctx.close();
   }
+}
+
+async function printPdf(browser: Browser, html: string, w_mm: number, h_mm: number, images: ScreenImageOptions | false): Promise<Buffer> {
+  const raw = await chromiumPdf(browser, html, w_mm, h_mm);
+  return exactBoxes(images ? (await recompressPdfImages(raw, images)).bytes : raw, w_mm, h_mm);
 }
 
 /** Screen PDF (RGB proof / e-paper source): real text layer, fonts embedded by Chromium. */
@@ -127,20 +133,4 @@ export async function exportScreenPdf(opts: ScreenPdfOptions): Promise<ScreenPdf
   } finally {
     if (!opts.browser) await browser.close();
   }
-}
-
-export class PressPdfNotAvailable extends Error {
-  readonly experimental = true;
-  constructor() {
-    super("Press PDF is phase 2 and needs the client's press profile (ICC, PDF/X output intent, image dpi, preflight rules). Not implemented; no press specs are invented.");
-    this.name = "PressPdfNotAvailable";
-  }
-}
-/**
- * Press PDF (CMYK, PDF/X). Phase 2, labelled EXPERIMENTAL until one press trial is signed off.
- * TODO(M7 phase 2): Ghostscript RGB->CMYK with the client's newspaper ICC profile, PDF/X output intent,
- * images to the client's dpi, preflight report. All of these come from the client's press spec (WAITING ON OWNER).
- */
-export async function exportPressPdf(_opts: ScreenPdfOptions): Promise<never> {
-  throw new PressPdfNotAvailable();
 }

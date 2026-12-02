@@ -272,6 +272,12 @@ importers:
       '@epaper/layout':
         specifier: workspace:*
         version: link:../layout
+      '@epaper/theme':
+        specifier: workspace:*
+        version: link:../theme
+      jszip:
+        specifier: 3.10.1
+        version: 3.10.1
       pdf-lib:
         specifier: 1.17.1
         version: 1.17.1

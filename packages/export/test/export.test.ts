@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { chromium, type Browser, type Page } from "playwright";
 import { ArticleSchema, type Article } from "@epaper/core";
 import { LayoutEngine, autoPlan, loadTemplateSet } from "@epaper/layout";
-import { PressPdfNotAvailable, exportPressPdf, exportScreenPdf, pageDocsToModel, toCXML, type EditionPage } from "../src/index.js";
+import { exportScreenPdf, pageDocsToModel, toCXML, type EditionPage } from "../src/index.js";
 import { parseCxml } from "./helpers/parse-cxml.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -77,13 +77,6 @@ describe("screen PDF", () => {
     const bad = structuredClone(pages);
     bad[1]!.doc.page.w_mm = 280;
     await expect(exportScreenPdf({ paper: "x", date: "d", pages: bad, articles, browser })).rejects.toThrow(/mixed page sizes/);
-  });
-});
-
-describe("press PDF", () => {
-  it("is a labelled-experimental stub that needs the client's press profile", async () => {
-    await expect(exportPressPdf({ paper: "x", date: "d", pages })).rejects.toBeInstanceOf(PressPdfNotAvailable);
-    await expect(exportPressPdf({ paper: "x", date: "d", pages })).rejects.toMatchObject({ experimental: true });
   });
 });
 
