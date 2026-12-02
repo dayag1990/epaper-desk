@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import type PgBoss from "pg-boss";
-import type { Article } from "@epaper/core";
+import type { Article, PageDoc } from "@epaper/core";
+import { loosePictures } from "@epaper/layout";
 import { prisma } from "./db.js";
 import { makeDriver, FileExistsError, fileKey, sha256 } from "./files.js";
 
@@ -71,8 +72,14 @@ const WEB_PX = 1600;
  * `size: "web"` (the default) inlines a 1600 px copy, made once and kept, so a 5000 px photo does not make the
  * page renderer crawl; `size: "original"` inlines the untouched file (print exports).
  */
-export async function articlesForRender(paper_id: string, articles: Article[], opts: { size?: "web" | "original" } = {}): Promise<Article[]> {
+export async function articlesForRender(paper_id: string, input: Article[], opts: { size?: "web" | "original"; docs?: Pick<PageDoc, "items">[] } = {}): Promise<Article[]> {
   const size = opts.size ?? "web";
+  // pictures on the pages that belong to no article travel in one extra entry, which is only ever looked at for its pictures
+  const loose = opts.docs ? loosePictures(opts.docs, input) : [];
+  const own = loose.length ? await prisma.asset.findMany({ where: { paper_id, asset_id: { in: loose }, status: "ready", orig_key: { not: null } } }) : [];
+  const articles: Article[] = own.length
+    ? [...input, { id: "art_PICTURES", images: own.map((r) => ({ asset_id: r.asset_id, role: "lead", src: `https://picture.invalid/${r.asset_id}`, caption: null, credit: r.credit })) } as unknown as Article]
+    : input;
   const ids = [...new Set(articles.flatMap((a) => a.images.map((i) => i.asset_id)))];
   const rows = await prisma.asset.findMany({ where: { paper_id, asset_id: { in: ids }, status: "ready", orig_key: { not: null } } });
   const uri = new Map<string, string>();

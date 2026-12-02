@@ -461,5 +461,11 @@ export async function planTyped(engine: LayoutEngine, input: readonly Article[],
   return { pages: planned, unplaced, unplaced_reasons: reasons, evaluations, elapsed_ms: Date.now() - t0 };
 }
 
+/** Pictures the pages use that belong to none of the articles (uploaded to the paper, or chosen for one edition). */
+export function loosePictures(docs: readonly Pick<PageDoc, "items">[], articles: readonly Article[]): string[] {
+  const have = new Set(articles.flatMap((a) => a.images.map((i) => i.asset_id as string)));
+  return [...new Set(docs.flatMap((d) => d.items.map((i) => i.image?.asset_id as string | undefined).filter((x): x is string => !!x && !have.has(x))))];
+}
+
 /** The body size of a stored page in canvas px (handy for reports). */
 export const typedBodyPx = (doc: PageDoc, t: Template) => round(ptToPx(doc.page.body_pt, t), 2);

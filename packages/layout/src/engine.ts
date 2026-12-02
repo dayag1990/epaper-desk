@@ -5,7 +5,7 @@ import { fitBodySizeAsync, lowResCheck, type FitResult } from "./fit.js";
 import { renderDocument, renderPage, type RenderOptions } from "./render.js";
 import { SERVER_FONT_BASE, installFonts } from "./fonts.js";
 import type { Template } from "./template.js";
-import { pxToPt, round, storedBodyPx } from "./units.js";
+import { fitStartPx, pxToPt, round, storedBodyPx } from "./units.js";
 
 export interface LowResWarning {
   item: string;
@@ -114,7 +114,7 @@ export class LayoutEngine {
   async fit(doc: PageDoc, t: Template, articles: readonly Article[] = [], opts: FitOptions = {}): Promise<FitReport> {
     let cur = doc;
     await this.load(cur, t, articles);
-    const params = { start: Math.min(t.body.start_px, t.body.max_px), min: t.body.min_px, step: t.body.step_px };
+    const params = { start: fitStartPx(doc, t), min: t.body.min_px, step: t.body.step_px };
     const loop = (): Promise<FitResult> => fitBodySizeAsync((px) => this.fillAt(cur, t, px), params);
     let res = await loop();
     let squeeze = opts.imageSqueeze ?? 0;

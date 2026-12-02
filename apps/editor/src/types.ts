@@ -36,6 +36,8 @@ export interface EditionRecord {
   pages: PageRecord[];
   templates?: Template[];
   articles?: Article[];
+  /** Pictures the pages use that belong to no article (uploaded to the paper). */
+  pictures?: { asset_id: string; src: string }[];
 }
 export interface AssetRecord {
   id: string;

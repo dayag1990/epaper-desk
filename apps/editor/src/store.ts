@@ -134,7 +134,7 @@ export class EditorStore {
       const docs: Docs = {}, revs: Record<string, number> = {}, nos: Record<string, number> = {}, fit: Record<string, number | null> = {};
       pages.forEach((p) => { docs[p.id] = p.doc; revs[p.id] = p.rev; nos[p.id] = p.no; fit[p.id] = p.fit_pct; this.saved[p.id] = saveSig(p.doc); });
       this.hist = new History<Docs>(docs);
-      this.set({ phase: "ready", me, edition: { id: ed.id, name: ed.name, date: ed.date }, order: pages.map((p) => p.id), nos, docs, revs, serverFit: fit, templates: ed.templates ?? [], articles: ed.articles ?? [] });
+      this.set({ phase: "ready", me, edition: { id: ed.id, name: ed.name, date: ed.date }, order: pages.map((p) => p.id), nos, docs, revs, serverFit: fit, templates: ed.templates ?? [], articles: ed.articles ?? [], assets: Object.fromEntries((ed.pictures ?? []).map((p) => [p.asset_id, { id: p.asset_id, src: p.src }])) });
       // Unsaved typing from an earlier visit (reload, crash, API down) comes back first.
       if (me.role !== "viewer") await this.recoverDrafts(pages.map((p) => p.id));
       const first = pages.find((p) => p.id === pageParam || String(p.no) === pageParam)?.id ?? pages[0]?.id ?? null;

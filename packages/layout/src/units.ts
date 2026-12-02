@@ -16,3 +16,14 @@ export const round = (v: number, d: number): number => {
  * a word that fits a line by a hair, so the editor, the fit and the PDF could break a line differently).
  */
 export const storedBodyPx = (pt: number, t: Pick<Template, "size" | "canvas_px">): number => round(ptToPx(pt, t), 2);
+
+/**
+ * Where the fit loop starts: the template's start size. A typed newspaper page was planned at its own size (it may be above the
+ * start size), so its fit starts there and only steps down: opening or re-fitting a planned page leaves it as it was.
+ */
+export function fitStartPx(doc: { page: { type?: string; body_pt: number } }, t: Pick<Template, "body" | "canvas_px" | "size">): number {
+  const start = Math.min(t.body.start_px, t.body.max_px);
+  if (!doc.page.type) return start;
+  const stored = Math.round(storedBodyPx(doc.page.body_pt, t as Template) / t.body.step_px) * t.body.step_px;
+  return Math.max(start, Math.min(t.body.max_px, stored));
+}

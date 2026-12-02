@@ -44,6 +44,11 @@ export function readText(root: HTMLElement): TextSnapshot {
       out.furniture.tagline = norm(mast.querySelector(".tag")?.textContent);
     }
     if (strip) out.furniture.strip = Array.from(strip.querySelectorAll("span")).map((e) => norm(e.textContent));
+    // typed front page: the boxes beside the masthead and the teaser strip
+    const ears = Array.from(root.querySelectorAll(".mast .ear"));
+    if (ears.length) out.furniture.ears = ears.map((e) => norm(e.textContent));
+    const teasers = Array.from(root.querySelectorAll(".teasers .teaser"));
+    if (teasers.length) out.furniture.teasers = teasers.map((e) => norm(e.textContent));
   }
   return out;
 }
@@ -252,7 +257,7 @@ export function PageView(p: PageViewProps) {
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
 
   const storyOf = (t: EventTarget | null) => (t as HTMLElement | null)?.closest?.(".story[data-item]") as HTMLElement | null;
-  const scopeOf = (t: EventTarget | null) => (t as HTMLElement | null)?.closest?.(".story[data-item], .mast, .strip") as HTMLElement | null;
+  const scopeOf = (t: EventTarget | null) => (t as HTMLElement | null)?.closest?.(".story[data-item], .mast, .strip, .teasers") as HTMLElement | null;
 
   /** Window-level pointer gesture: move/up until released. */
   const track = (e: { pointerId: number }, onMove: (ev: PointerEvent) => void, onUp: (ev: PointerEvent) => void) => {
@@ -374,7 +379,7 @@ export function PageView(p: PageViewProps) {
       className={`pvw ${drag ? "dragging" : ""}`}
       onClick={(e) => {
         if (suppressClick.current) { suppressClick.current = false; return; }
-        if (!storyOf(e.target) && !(e.target as HTMLElement).closest?.(".mast, .strip, .pvo")) p.onSelect(null);
+        if (!storyOf(e.target) && !(e.target as HTMLElement).closest?.(".mast, .strip, .teasers, .pvo")) p.onSelect(null);
       }}
     >
       <div
@@ -385,7 +390,7 @@ export function PageView(p: PageViewProps) {
           if (suppressClick.current) { suppressClick.current = false; e.stopPropagation(); return; }
           const st = storyOf(e.target);
           if (st) p.onSelect(st.dataset.item!);
-          else if (!(e.target as HTMLElement).closest(".mast, .strip")) p.onSelect(null);
+          else if (!(e.target as HTMLElement).closest(".mast, .strip, .teasers")) p.onSelect(null);
           const empty = (e.target as HTMLElement).closest(".fig.empty");
           if (empty && p.editable && st) p.onPickImage(st.dataset.item!);
           e.stopPropagation();

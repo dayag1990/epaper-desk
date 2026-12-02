@@ -34,6 +34,15 @@ async function reindex(paper_id: string, page_id: string, doc: PageDoc) {
   ]);
 }
 
+/** Pictures the pages use that belong to no article (uploaded here), so the editor can show them. */
+async function picturesForEditor(paper_id: string, docs: PageDoc[], articles: { images?: { asset_id: string }[] }[]) {
+  const have = new Set(articles.flatMap((a) => (a.images ?? []).map((i) => i.asset_id)));
+  const ids = [...new Set(docs.flatMap((d) => (d.items ?? []).map((i) => i.image?.asset_id as string | undefined).filter((x): x is string => !!x && !have.has(x))))];
+  if (!ids.length) return [];
+  const rows = await prisma.asset.findMany({ where: { paper_id, asset_id: { in: ids }, status: "ready" }, select: { asset_id: true } });
+  return rows.map((r) => ({ asset_id: r.asset_id, src: `/v1/assets/${r.asset_id}/file` }));
+}
+
 /** Article images served from our store, once they are fetched. */
 async function articlesForEditor(paper_id: string) {
   const rows = await prisma.article.findMany({ where: { paper_id, deleted_at: null }, orderBy: { published_at: "desc" }, take: 300 });
@@ -68,7 +77,18 @@ export function editionRoutes(app: App) {
   });
 
   app.post("/v1/editions/:id/autoplan", {
-    schema: { tags: ["editions"], params: Id, body: z.object({ pages: z.number().int().min(1).max(64).optional(), sections: z.array(z.string()).optional(), article_ids: z.array(z.string()).optional(), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }).default({}) },
+    schema: { tags: ["editions"], params: Id, body: z.object({
+      pages: z.number().int().min(1).max(64).optional(), sections: z.array(z.string()).optional(), article_ids: z.array(z.string()).optional(), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      /** "typed" = newspaper page types, "plain" = one grid. Default: what the template set asks for. */
+      style: z.enum(["typed", "plain"]).optional(),
+      tagline: z.string().max(200).optional(),
+      /** Per article, for this edition only (the article is not changed): label, dateline, pull quote, and a picture already uploaded here. */
+      overrides: z.record(z.object({
+        kicker: z.string().max(80).optional(), dateline: z.string().max(80).optional(), quote: z.string().max(600).optional(), quote_by: z.string().max(120).optional(),
+        photo: z.object({ asset_id: z.string().regex(/^ast_[A-Za-z0-9_-]+$/), caption: z.string().max(300).optional(), credit: z.string().max(300).optional(), focal: z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]).optional() }).optional(),
+      })).optional(),
+      ads: z.array(z.object({ head: z.string().min(1).max(80), sub: z.string().max(140).optional(), body: z.array(z.string().max(400)).max(4) })).max(12).optional(),
+    }).default({}) },
     preHandler: requireRole(...WRITE_ROLES),
   }, async (req, reply) => {
     const p = req.principal!;
@@ -85,11 +105,13 @@ export function editionRoutes(app: App) {
     const ed = await prisma.edition.findFirst({ where: { id: req.params.id, paper_id: p.paper_id } });
     if (!ed) throw notFound("That edition");
     const pages = await prisma.page.findMany({ where: { edition_id: ed.id, deleted_at: null }, orderBy: { no: "asc" } });
+    const articles = await articlesForEditor(p.paper_id);
     return {
+      pictures: await picturesForEditor(p.paper_id, pages.map((x) => x.doc as unknown as PageDoc), articles),
       id: ed.id, name: ed.name || `Edition ${day(ed.date)}`, date: day(ed.date), status: ed.status, rev: ed.rev, template_set: ed.template_set,
       pages: await Promise.all(pages.map(pageView)),
       templates: templateSet(ed.template_set) ?? [],
-      articles: await articlesForEditor(p.paper_id),
+      articles,
     };
   });
 

@@ -1,5 +1,5 @@
 import type { BlockStyle, PageDoc, PageItem } from "@epaper/core";
-import { syncJumps } from "@epaper/core/jumps";
+import { continueStory, syncJumps } from "@epaper/core/jumps";
 import { defaultRatio, defaultSpan, packedSpans, type Template } from "./layout";
 import { clampCols, clampSpan, moveInOrder, rowStep, slotsOf } from "./flow";
 
@@ -197,7 +197,7 @@ export function setCutout(docs: Docs, pageId: string, itemId: string, assetId: s
 /** Text typed in the page, read back from the DOM (see PageView.readText). */
 export interface TextSnapshot {
   items: { id: string; kicker?: string; head?: string; sub?: string; byline?: string; body?: string[] }[];
-  furniture?: { masthead?: string; tagline?: string; strip?: string[] };
+  furniture?: { masthead?: string; tagline?: string; strip?: string[]; ears?: string[]; teasers?: string[] };
 }
 export function applyText(doc: PageDoc, s: TextSnapshot): PageDoc {
   let changed = false;
@@ -222,6 +222,8 @@ export function applyText(doc: PageDoc, s: TextSnapshot): PageDoc {
     if (f.masthead !== undefined) nf.masthead = f.masthead;
     if (f.tagline !== undefined) nf.tagline = f.tagline;
     if (f.strip) nf.strip = [0, 1, 2].map((i) => f.strip![i] ?? furniture!.strip[i] ?? "");
+    if (f.ears) nf.ears = f.ears;
+    if (f.teasers) nf.teasers = f.teasers;
     if (JSON.stringify(nf) !== JSON.stringify(furniture)) {
       furniture = nf;
       changed = true;
@@ -309,6 +311,35 @@ export function setBlockStyle(docs: Docs, pageId: string, itemId: string, patch:
     }
     return next;
   });
+}
+
+export interface StoryParts { kicker?: string; sub?: string; byline?: string; dateline?: string; caption?: string; credit?: string }
+/** The parts of a story typed into fields (label, deck, byline, dateline, photo caption and credit). An empty optional part is not printed. */
+export function setStoryParts(docs: Docs, pageId: string, itemId: string, p: StoryParts): Docs {
+  return withItem(docs, pageId, itemId, (i) => {
+    let next: PageItem = i;
+    if (i.text) {
+      const tx = { ...i.text };
+      for (const k of ["kicker", "sub", "byline", "dateline"] as const) if (p[k] !== undefined) tx[k] = p[k] === "" ? null : p[k]!;
+      next = { ...next, text: tx };
+    }
+    if (next.image && (p.caption !== undefined || p.credit !== undefined)) next = { ...next, image: { ...next.image, ...(p.caption !== undefined ? { caption: p.caption } : {}), ...(p.credit !== undefined ? { credit: p.credit } : {}) } };
+    return next;
+  });
+}
+
+/** Run a story on to another page: the second half moves there and both halves get their "Continued" lines. Null when it cannot be done. */
+export function runOnTo(docs: Docs, order: readonly string[], itemId: string, toPageId: string, newId: string = newItemId()): { docs: Docs; touched: string[] } | null {
+  const ids = order.filter((id) => docs[id]);
+  const list = ids.map((id) => docs[id]!);
+  const to = docs[toPageId];
+  if (!to) return null;
+  const out = continueStory(list, { item: itemId, toPage: to.page.no, newId: newId as never });
+  if (!out) return null;
+  const next = { ...docs };
+  const touched: string[] = [];
+  out.forEach((d, i) => { if (d !== list[i]) { next[ids[i]!] = d; touched.push(ids[i]!); } });
+  return { docs: next, touched };
 }
 
 /**

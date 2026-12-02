@@ -1,5 +1,5 @@
 import { PageDocSchema, type Article, type PageDoc } from "@epaper/core";
-import { autoPlan, formatEditionDate, type Template } from "@epaper/layout";
+import { applyOverrides, autoPlan, formatEditionDate, planTyped, type PlanResult, type Template } from "@epaper/layout";
 import { prisma } from "../db.js";
 import { articlesForRender, edRef, loadArticles, type JobCtx } from "../ctx.js";
 import { pool } from "../pool.js";
@@ -30,8 +30,29 @@ export async function editionAutoplan(e: Envelope) {
     if (!articles.length) throw new Error("There are no articles to plan. Sync a source first.");
     // make sure the pictures are in the store before laying out (idempotent)
     for (const a of articles) for (const im of a.images) await fetchAsset(e.paper_id, { article_id: a.id, asset_id: im.asset_id, src: im.src, caption: im.caption, credit: im.credit }).catch((err) => console.log("picture skipped:", (err as Error).message));
-    const renderArticles = await articlesForRender(e.paper_id, articles);
-    const plan = await pool.withEngine((eng) => autoPlan(eng, renderArticles, templates, { pages: e.payload.pages, masthead: paper.name, date: formatEditionDate(ed.date, templates[0]!) ?? stripDate(ed.date), sectionPages: e.payload.sections ?? templates[0]!.section_order }));
+    // typed newspaper pages when the template set asks for them; a feed that dictates slots (layout hints) or an explicit section order keeps the plain planner
+    const typed = e.payload.style ? e.payload.style === "typed" : templates.some((t) => t.finish?.page_types) && !e.payload.sections && !articles.some((a) => a.layout_hint);
+    const overrides = typed ? e.payload.overrides ?? {} : {};
+    const pictures = Object.values(overrides as Record<string, { photo?: { asset_id: string } }>).map((o) => o.photo?.asset_id).filter((x): x is string => !!x);
+    if (pictures.length) {
+      const ready = new Set((await prisma.asset.findMany({ where: { paper_id: e.paper_id, asset_id: { in: pictures }, status: "ready" }, select: { asset_id: true } })).map((a) => a.asset_id));
+      const missing = pictures.filter((x) => !ready.has(x));
+      if (missing.length) throw new Error(`${missing.length} of the chosen pictures are not in this paper's store.`);
+    }
+    // a story whose picture could not be fetched is planned without one, so no page prints an empty frame
+    const held = new Set((await prisma.asset.findMany({ where: { paper_id: e.paper_id, asset_id: { in: articles.flatMap((a) => a.images.map((i) => i.asset_id as string)) }, status: "ready" }, select: { asset_id: true } })).map((a) => a.asset_id));
+    const renderArticles = await articlesForRender(e.paper_id, applyOverrides(typed ? articles.map((a) => ({ ...a, images: a.images.filter((i) => held.has(i.asset_id)) })) : articles, overrides));
+    const date = formatEditionDate(ed.date, templates[0]!) ?? stripDate(ed.date);
+    const classic = (eng: Parameters<typeof autoPlan>[0]) => autoPlan(eng, renderArticles, templates, { pages: e.payload.pages, masthead: paper.name, date, sectionPages: e.payload.sections ?? templates[0]!.section_order });
+    const plan: PlanResult = await pool.withEngine(async (eng) => {
+      if (!typed) return classic(eng);
+      try {
+        return await planTyped(eng, renderArticles, templates, { pages: e.payload.pages, masthead: paper.name, date, overrides, ...(e.payload.ads ? { ads: e.payload.ads } : {}), ...(e.payload.tagline != null ? { tagline: e.payload.tagline } : { tagline: "" }) });
+      } catch (err) {
+        console.log("typed pages could not be planned, using the plain planner:", (err as Error).message);
+        return classic(eng);
+      }
+    });
     for (const pp of plan.pages) {
       const doc = PageDocSchema.parse(pp.fit.doc);
       const snap = await pool.withEngine((eng) => eng.snapshot(edRef(ed.id), [{ doc, template: pp.template }], renderArticles));
@@ -67,7 +88,7 @@ export async function pageFit(e: Envelope) {
   const templates = templateSet(page.edition.template_set);
   const tpl: Template = templates.find((t) => t.id === doc0.page.template) ?? templates.find((t) => t.id === page.template_id) ?? templates[0]!;
   const ids = doc0.items.map((i) => i.article_id).filter(Boolean) as string[];
-  const articles = await articlesForRender(e.paper_id, await loadArticles(e.paper_id, { ids }));
+  const articles = await articlesForRender(e.paper_id, await loadArticles(e.paper_id, { ids }), { docs: [doc0] });
   const jobRev = page.rev;
   const fit = await pool.withEngine((eng) => eng.fit(doc0, tpl, articles, { imageSqueeze: 0 }));
   const approved = page.status === "approved";

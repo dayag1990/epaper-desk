@@ -6,7 +6,7 @@ import type { Api } from "./api";
 import { plainError } from "./errors";
 import { PageView } from "./PageView";
 import { PaperSwitcher, goToEditionList, switchError } from "./PaperBits";
-import { PAGE_SIZES, addStory, applyTool, ensureSlot, moveTo, resizeItem, placeArticle, setCutout, setFocal, setPageSize, setPhoto, setRatio, setStatus, setBlockStyle, syncDocs, EMPTY_ASSET, type ToolAction } from "./tools";
+import { PAGE_SIZES, addStory, applyTool, ensureSlot, moveTo, resizeItem, placeArticle, setCutout, setFocal, setPageSize, setPhoto, setRatio, setStatus, setBlockStyle, setStoryParts, runOnTo, syncDocs, EMPTY_ASSET, type StoryParts, type ToolAction } from "./tools";
 import { useBlockMotion } from "./motion";
 import type { EditorStore, LiveEvent } from "./store";
 import type { EditorConfig } from "./config";
@@ -14,7 +14,7 @@ import { KEY_RUN_MS } from "./flow";
 import type { VersionRecord } from "./types";
 
 const CROPS: [string, number][] = [["Wide 3:1", 3], ["16:9", 16 / 9], ["3:2", 1.5], ["4:3", 4 / 3], ["Square", 1], ["Tall 3:4", 0.75]];
-type Panel = null | "photo" | "tray" | "versions" | "ai";
+type Panel = null | "photo" | "tray" | "versions" | "ai" | "parts";
 
 export function App({ store, api, cfg }: { store: EditorStore; api: Api; cfg: EditorConfig }) {
   const s = useSyncExternalStore(store.subscribe, store.getSnapshot);
@@ -316,6 +316,7 @@ export function App({ store, api, cfg }: { store: EditorStore; api: Api; cfg: Ed
             <button className="btn" data-testid="tool-img" onClick={() => { if (!item.image) edit(ensureSlot(s.docs, pid, item.id), [pid]); setPanel("photo"); }}>Photo…</button>
             <B a="ar-" t={tool}>Taller</B><B a="ar+" t={tool}>Shorter</B><B a="imgx" t={tool}>Remove</B>
           </Grp>
+          {item.kind !== "ad" && <Grp><button className="btn" data-testid="tool-parts" onClick={() => setPanel(panel === "parts" ? null : "parts")}>Story parts…</button></Grp>}
           <Grp>
             <button className="btn r" data-testid="tool-del" onClick={() => tool("del")}>{delArmed ? "Tap again to delete" : "Delete story"}</button>
             <button className="btn" onClick={() => store.select(null)}>Done</button>
@@ -326,6 +327,12 @@ export function App({ store, api, cfg }: { store: EditorStore; api: Api; cfg: Ed
       {panel && (
         <aside className="panel" data-testid={`panel-${panel}`}>
           <button className="btn close" onClick={() => setPanel(null)} aria-label="Close panel">Close</button>
+          {panel === "parts" && <PartsPanel
+            item={item} article={s.articles.find((a) => a.id === item?.article_id)}
+            pages={s.order.filter((p) => p !== pid && s.docs[p]).map((p) => ({ id: p, no: s.docs[p]!.page.no }))}
+            onChange={(patch) => { if (item) edit(setStoryParts(s.docs, pid, item.id, patch), [pid], `parts:${item.id}:${Object.keys(patch)[0]}`); }}
+            onRunOn={(to) => { if (!item) return; const r = runOnTo(s.docs, s.order, item.id, to); if (r) edit(r.docs, r.touched); else store.notify("That story cannot be run on: it needs at least two paragraphs and must not already be continued."); }}
+          />}
           {panel === "photo" && <PhotoPanel
             item={item} hasSrc={hasSrc} srcOf={(id) => renderArticles.flatMap((a) => a.images).find((i) => i.asset_id === id)?.src}
             onPick={() => item && pickImage(item.id)}
@@ -435,6 +442,31 @@ function PhotoPanel(p: { item?: import("@epaper/core").PageItem; hasSrc(id: stri
           <p className="hint">If automatic cut-out isn't available, crop by hand above.</p>
         </>
       )}
+    </div>
+  );
+}
+
+function PartsPanel(p: { item?: import("@epaper/core").PageItem; article?: Article; pages: { id: string; no: number }[]; onChange(patch: StoryParts): void; onRunOn(pageId: string): void }) {
+  const it = p.item;
+  if (!it?.text) return <p>Tap a story first.</p>;
+  const im = p.article?.images.find((i) => i.asset_id === it.image?.asset_id);
+  const field = (key: keyof StoryParts, label: string, value: string) => (
+    <label className="part"><span>{label}</span><input data-testid={`part-${key}`} value={value} onChange={(e) => p.onChange({ [key]: e.target.value })} /></label>
+  );
+  return (
+    <div className="parts">
+      <h3>Story parts</h3>
+      <p className="hint">Headline and text are typed straight on the page. These are the other parts; leave one empty to print nothing.</p>
+      {field("kicker", "Label above the headline", it.text.kicker ?? "")}
+      {field("sub", "Deck (under the headline)", it.text.sub ?? "")}
+      {field("byline", "Byline", it.text.byline ?? "")}
+      {field("dateline", "Dateline (city)", it.text.dateline ?? "")}
+      {it.image && field("caption", "Photo caption", it.image.caption ?? im?.caption ?? "")}
+      {it.image && field("credit", "Photo credit", it.image.credit ?? im?.credit ?? "")}
+      <h4>Continued on another page</h4>
+      {it.jump ? <p className="hint">This story already runs {it.jump.role === "to" ? "on to" : "from"} page {it.jump.page}. The lines follow the page numbers by themselves.</p>
+        : p.pages.length === 0 ? <p className="hint">There is no other page.</p>
+        : <div className="crops">{p.pages.map((x) => <button key={x.id} className="btn" data-testid={`run-on-${x.no}`} onClick={() => p.onRunOn(x.id)}>Run on to page {x.no}</button>)}</div>}
     </div>
   );
 }

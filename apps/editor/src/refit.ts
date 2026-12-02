@@ -1,5 +1,5 @@
 import type { PageDoc } from "@epaper/core";
-import { domFill, domFrames, fitBodySize, fitLabel, fitState, lowResCheck, pxToPt, round, type FitState, type Template } from "./layout";
+import { domFill, domFrames, fitBodySize, fitLabel, fitStartPx, fitState, lowResCheck, pxToPt, round, type FitState, type Template } from "./layout";
 
 /** Stable signature of a doc for "did anything the reader can see change?" (ignores server rev, status and the fitted text size). */
 export function docSig(d: PageDoc): string {
@@ -37,7 +37,7 @@ export interface Meter {
  */
 export function refitDom(doc: PageDoc, t: Template): Meter {
   const args = { padTB: t.pad.top + t.pad.bottom, canvas: t.canvas_px, wmm: doc.page.w_mm, hmm: doc.page.h_mm };
-  const r = fitBodySize((px) => domFill({ ...args, fsPx: px }), { start: Math.min(t.body.start_px, t.body.max_px), min: t.body.min_px, step: t.body.step_px });
+  const r = fitBodySize((px) => domFill({ ...args, fsPx: px }), { start: fitStartPx(doc, t), min: t.body.min_px, step: t.body.step_px });
   const pct = Math.round(r.fill * 100);
   const pt = round(pxToPt(r.px, t), 3);
   const low: string[] = [];
