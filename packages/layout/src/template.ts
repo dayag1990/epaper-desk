@@ -26,6 +26,8 @@ export type Slot = z.infer<typeof SlotSchema>;
  */
 export const FinishSchema = z.object({
   ruled: z.boolean().default(true),
+  /** Auto-plan lays editions of this template set out as typed newspaper pages (front / news / city / feature). */
+  page_types: z.boolean().optional(),
   /** Line weights on the template canvas, in CSS px (hair = 1 px is 0.7 pt on a 381 mm broadsheet; Chromium draws nothing thinner). */
   hair_px: z.number().positive().default(1),
   heavy_px: z.number().positive().default(4),

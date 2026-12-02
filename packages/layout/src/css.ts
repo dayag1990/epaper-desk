@@ -1,4 +1,5 @@
 import { isRuled, panelTint, type Template } from "./template.js";
+import { EAR_PX } from "./cells.js";
 
 /** Where the editor (same origin as the API) fetches the template fonts from. The server render passes its own base (see fonts.ts). */
 export const DEFAULT_FONT_BASE = "/fonts";
@@ -70,7 +71,7 @@ export function paperCss(t: Template, opts: CssOptions = {}): string {
 .fig.empty small{display:block;font-weight:600;font-size:14px;color:#7a7465}
 [data-ph]:empty::before{content:attr(data-ph);color:#9a9a9a;font-weight:500}
 .mast [data-ph]:empty::before{color:rgba(255,255,255,.6)}
-${furnitureCss(t)}${isRuled(t) ? ruledCss(t) : ""}
+${furnitureCss(t)}${isRuled(t) ? ruledCss(t) + pagedCss(t) : ""}
 ${t.css_extra}`;
 }
 
@@ -150,5 +151,81 @@ function ruledCss(t: Template): string {
 .ruled .b-quote .sub{border:0;padding:0;font-size:16px;font-weight:700;text-transform:uppercase;margin:0}
 :lang(en) .ruled .b-quote .sub,.ruled:lang(en) .b-quote .sub{letter-spacing:.07em}
 .ruled .b-quote .sub::before{content:"\\2014\\00a0"}
+`;
+}
+
+/**
+ * Typed newspaper pages (front / news / city / feature). Every rule is under .page.pt, so a page without a type is not touched.
+ * Columns are filled by their photos: a story that is shorter than its row (or its stack) grows its picture, never leaves a box of empty paper.
+ */
+function pagedCss(t: Template): string {
+  const cg = t.gap.col_px;
+  const P = ".page.ruled.pt";
+  return `
+/* ---------- typed newspaper pages ---------- */
+${P} .grid{align-items:stretch;row-gap:18px}
+${P} .stack{grid-column:span var(--span,2);display:flex;flex-direction:column;gap:14px;min-width:0;position:relative}
+${P} .stack:not(.rs)::before{content:"";position:absolute;left:${-cg / 2}px;top:0;bottom:0;width:var(--hair);background:var(--rule)}
+${P} .stack>.story{flex:0 0 auto}
+${P} .stack>.story.grow{flex:1 0 auto}
+${P} .stack>.story::before{display:none}
+${P} .story{display:flex;flex-direction:column}
+${P} .story>*{flex:0 0 auto}
+${P} .story>.fig{flex:1 0 auto;width:100%}
+${P} .story .head{line-height:1.14;margin:0 0 7px;letter-spacing:0}
+${P} .story.rk-lead .head{font-size:calc(60px * var(--hs,1));line-height:1.07;letter-spacing:-.6px;margin:0 0 10px}
+${P} .story.rk-second .head{font-size:calc(35px * var(--hs,1))}
+${P} .story.rk-minor .head{font-size:calc(26px * var(--hs,1));font-weight:700;line-height:1.16}
+${P} .story.rk-brief .head{font-size:calc(19px * var(--hs,1));font-weight:800;line-height:1.2;margin:0 0 4px}
+${P} .story.rk-lead .sub{font-size:23px;line-height:1.32;margin:0 0 10px}
+${P} .story.rk-second .sub{font-size:17px}
+${P} .story.rk-minor .sub{font-size:15.5px;line-height:1.34}
+${P} .story.rk-brief .sub{display:none}
+${P} .story.rk-brief .body{text-align:left}
+${P} .body p.xh{font-weight:800;text-indent:0;text-align:left;margin:.35em 0 .2em;break-after:avoid}
+${P} .body p.xh+p{text-indent:0}
+${P} .kicker{font-size:15px;margin:0 0 4px}
+${P} .byline{font-size:12.5px;margin:2px 0 8px;padding-top:5px}
+${P} .story.rk-brief .byline{border-top:0;padding-top:0;margin:0 0 4px;font-size:11.5px}
+${P} .story.rk-brief .kicker{font-size:13px}
+${P} .stack .story.rk-brief{border-top:var(--hair) solid var(--rule)}
+${P} .stack .story.rk-brief:first-child{border-top:var(--heavy) solid var(--red)}
+/* one tinted panel: the tint runs the whole height of its cell */
+${P} .story.b-panel{background:var(--tint);padding:12px 14px 14px;border-top:var(--heavy) solid var(--rule)}
+/* the pull quote of a feature page */
+${P} .story.b-quote{justify-content:center;padding:20px 16px 22px}
+${P} .story.b-quote .head{font-size:calc(34px * var(--hs,1));line-height:1.25}
+/* typeset house advertisement, in standard sizes */
+${P} .story.textad{border:2px solid var(--rule);padding:14px 22px 18px;text-align:center;justify-content:center;background:var(--tint)}
+${P} .story.textad::before{display:none}
+${P} .textad .adlabel{font-size:10px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:#5c584f;margin:0 0 8px}
+${P} .story.textad .head{font-size:calc(44px * var(--hs,1));color:var(--blue);margin:0 0 6px}
+${P} .textad .sub{font-size:21px;font-weight:700;text-transform:none;margin:0 0 8px}
+${P} .textad .body{columns:1;text-align:center;font-size:15px}
+${P} .textad .body p{text-indent:0}
+${P} .story.textad[data-type="adverts-strip"]{min-height:210px}
+${P} .story.textad[data-type="adverts-quarter"]{min-height:380px}
+${P} .stack>.story.textad[data-type="adverts-column"]{min-height:460px;flex:1 0 auto}
+${P} .story.textad[data-type="adverts-column"] .head{font-size:calc(36px * var(--hs,1))}
+/* front page: masthead with ears, teaser strip, date bar */
+${P} .mast{align-items:stretch;gap:24px;padding:16px 22px 14px;margin:0}
+${P} .mastcore{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+${P} .mastcore .name{min-width:0}
+${P} .mastcore .tag{text-align:center;flex:0 0 auto;min-width:0;margin-top:4px;font-size:16px}
+${P} .ear{flex:0 0 ${EAR_PX}px;border:1px solid rgba(255,255,255,.75);display:flex;align-items:center;justify-content:center;text-align:center;padding:8px 12px;font-size:17px;font-weight:700;line-height:1.35}
+${P} .teasers{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border-bottom:var(--hair) solid var(--rule);margin:8px 0 0}
+${P} .teaser{padding:6px 16px 9px;font-family:${t.fonts.head};font-size:19px;font-weight:700;line-height:1.3;text-align:center}
+${P} .teaser+.teaser{border-left:var(--hair) solid var(--rule)}
+${P} .strip{margin:6px 0 16px;font-size:13.5px;text-transform:uppercase;letter-spacing:.05em}
+/* inner pages: the header band, mirrored on odd and even pages */
+${P} .strip.inner{margin:0 0 16px;align-items:baseline;gap:22px;text-transform:none}
+${P} .strip.inner .sec{order:1;flex:1 1 0;font-size:32px}
+${P} .strip.inner .pname{order:2;font-family:${t.fonts.head};font-size:24px;font-weight:800;white-space:nowrap}
+${P} .strip.inner .date{order:3;flex:1 1 0;text-align:right;font-size:13.5px;text-transform:uppercase}
+${P} .strip.inner .folio{order:4;font-size:24px}
+${P}.even .strip.inner .folio{order:1}
+${P}.even .strip.inner .date{order:2;text-align:left}
+${P}.even .strip.inner .pname{order:3}
+${P}.even .strip.inner .sec{order:4;text-align:right}
 `;
 }

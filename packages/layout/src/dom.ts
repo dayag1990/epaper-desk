@@ -41,7 +41,8 @@ export function domHoles(): number {
   let free = 0;
   page.querySelectorAll<HTMLElement>(".story").forEach((s) => {
     if (s.dataset.kind === "ad") return;
-    const last = s.lastElementChild;
+    // the last thing actually printed (a pull quote hides its empty body)
+    const last = Array.from(s.children).reverse().find((c) => getComputedStyle(c).display !== "none");
     if (!last) return;
     const r = s.getBoundingClientRect();
     const cs = getComputedStyle(s);
@@ -110,7 +111,17 @@ export function domFrames(): RawPage {
     frames.push({ item, role, sfx, x: (x - pr.left) / pr.width, y: (y - pr.top) / pr.width, w: w / pr.width, h: h / pr.width, rule, color });
   const kindOf = (px: number, style: string): "hair" | "heavy" | "double" => (style === "double" ? "double" : px >= 3 ? "heavy" : "hair");
   const mast = page.querySelector(".mast");
-  if (mast) frames.push({ item: "it_furniture", role: "masthead", ...rect(mast), fontPx: parseFloat(cs(mast.querySelector(".name") ?? mast).fontSize), fontFamily: fam(mast.querySelector(".name") ?? mast), text: (mast.textContent ?? "").replace(/\s+/g, " ").trim() });
+  if (mast) {
+    // on a typed front page the ears are their own frames; the masthead frame is the name and tagline only
+    const core = mast.querySelector(".mastcore") ?? mast;
+    frames.push({ item: "it_furniture", role: "masthead", ...rect(core), fontPx: parseFloat(cs(mast.querySelector(".name") ?? mast).fontSize), fontFamily: fam(mast.querySelector(".name") ?? mast), text: (core.textContent ?? "").replace(/\s+/g, " ").trim() });
+  }
+  const extra = (sel: string, sfx: string, style: string) => page.querySelectorAll(sel).forEach((e, i) => {
+    const text = (e.textContent ?? "").replace(/\s+/g, " ").trim();
+    if (text) frames.push({ item: "it_furniture", role: "strip", sfx: `_${sfx}${i + 1}`, ...rect(e), fontPx: parseFloat(cs(e).fontSize), fontFamily: fam(e), style, text });
+  });
+  extra(".mast .ear", "ear", "Page-ear");
+  extra(".teasers .teaser", "teaser", "Page-teaser");
   const strip = page.querySelector<HTMLElement>(".strip");
   if (strip) {
     frames.push({ item: "it_furniture", role: "strip", ...rect(strip), fontPx: parseFloat(cs(strip).fontSize), fontFamily: fam(strip), text: (strip.textContent ?? "").replace(/\s+/g, " ").trim() });
@@ -125,6 +136,11 @@ export function domFrames(): RawPage {
     const item = s.dataset.item ?? "";
     const block = (s.dataset.block as "brief" | "quote" | "panel" | undefined) || undefined;
     const sr = s.getBoundingClientRect(), sc = cs(s);
+    if (s.classList.contains("textad")) {
+      frames.push({ item, role: "box", sfx: "", ...rect(s), block: "brief", color: hex(sc.borderTopColor), tint: hex(sc.backgroundColor) });
+      const al = s.querySelector<HTMLElement>(".adlabel");
+      if (al) frames.push({ item, role: "kicker", ...rect(al), fontPx: parseFloat(cs(al).fontSize), fontFamily: fam(al), style: "Ad-label", text: (al.textContent ?? "").trim() });
+    }
     if (ruled && s.dataset.kind !== "ad") {
       const tw = parseFloat(sc.borderTopWidth), bw = parseFloat(sc.borderBottomWidth);
       if (block === "brief" || block === "panel") {
@@ -174,6 +190,11 @@ export function domFrames(): RawPage {
         block, dropcap: s.classList.contains("dc") || undefined, dateline: b.querySelector<HTMLElement>("p[data-dl]")?.dataset.dl || undefined,
       });
     }
+  });
+  page.querySelectorAll<HTMLElement>(".stack:not(.rs)").forEach((st, n) => {
+    const r = st.getBoundingClientRect();
+    const cg = parseFloat(getComputedStyle(page).getPropertyValue("--cg")) || 0;
+    line("it_furniture", `_col${n + 1}`, "rule", r.left - (cg * (pr.width / page.offsetWidth)) / 2, r.top, 0, r.height, "hair", hex(getComputedStyle(st, "::before").backgroundColor));
   });
   return { pageW: pr.width, pageHpx: pr.height, frames };
 }
@@ -256,10 +277,10 @@ export function domLines(): DomLine[] {
   const k = pr.width / page.offsetWidth; // transform scale of the page (editor zoom, print scale)
   const out: DomLine[] = [];
   const els: { el: Element; key: string }[] = [];
-  page.querySelectorAll(".mast .name, .mast .tag, .strip > *").forEach((el, i) => els.push({ el, key: `furniture.${el.className || el.tagName.toLowerCase()}.${i}` }));
+  page.querySelectorAll(".mast .name, .mast .tag, .mast .ear, .teasers .teaser, .strip > *").forEach((el, i) => els.push({ el, key: `furniture.${el.className || el.tagName.toLowerCase()}.${i}` }));
   page.querySelectorAll<HTMLElement>(".story").forEach((s) => {
     const item = s.dataset.item ?? "";
-    s.querySelectorAll(".kicker, .head, .sub, .byline, .jump, .cap, .cap .credit").forEach((el) => els.push({ el, key: `${item}.${el.className.split(" ")[0]}` }));
+    s.querySelectorAll(".kicker, .head, .sub, .byline, .jump, .cap, .cap .credit, .adlabel").forEach((el) => els.push({ el, key: `${item}.${el.className.split(" ")[0]}` }));
     s.querySelectorAll(".body p").forEach((el, i) => els.push({ el, key: `${item}.body.${i}` }));
   });
   for (const { el, key } of els) {

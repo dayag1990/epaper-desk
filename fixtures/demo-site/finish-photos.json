@@ -1,0 +1,167 @@
+{
+ "note": "Free-licence pictures for the newspaper-finish copy edition (same pool and records as fixtures/demo-site-ta/photo-credits.json). Captions say what the picture shows: these are file pictures, not pictures of Riverton.",
+ "quote_by": {
+  "long-read-last-ferryman": "Walter Pike, ferryman"
+ },
+ "photos": {
+  "council-approves-bridge-repairs": {
+   "photo_id": "ph-095",
+   "file": "ph-095.jpg",
+   "caption": "File picture: a bridge over a city river at sunset.",
+   "credit": "Photo: Diliff / Wikimedia Commons, CC BY 3.0",
+   "focal": [
+    0.35,
+    0.55
+   ],
+   "source_url": "https://commons.wikimedia.org/wiki/File:London_Thames_Sunset_panorama_-_Feb_2008.jpg",
+   "licence_url": "https://creativecommons.org/licenses/by/3.0"
+  },
+  "hospital-new-wing-opens": {
+   "photo_id": "ph-043",
+   "file": "ph-043.jpg",
+   "caption": "File picture: a modern glass-fronted building.",
+   "credit": "Photo: KARTY JazZ / Wikimedia Commons, CC BY-SA 4.0",
+   "focal": [
+    0.55,
+    0.5
+   ],
+   "source_url": "https://commons.wikimedia.org/wiki/File:India_Land_Tech_Park,Ambattur.JPG",
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "bank-holiday-rail-works": {
+   "photo_id": "ph-032",
+   "file": "ph-032.jpg",
+   "caption": "File picture: a train waits beside a station platform.",
+   "credit": "Photo: Rasnaboy / Wikimedia Commons, CC BY-SA 4.0",
+   "focal": [
+    0.6,
+    0.55
+   ],
+   "source_url": "https://commons.wikimedia.org/wiki/File:ChennaiParkTown_EasternViewWithTrain.jpg",
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "high-street-shops-reopen": {
+   "photo_id": "ph-070",
+   "file": "ph-070.jpg",
+   "caption": "File picture: a parade of brick shopfronts.",
+   "credit": "Photo: Tony Webster from Minneapolis, Minnesota, United States / Wikimedia Commons, CC BY-SA 2.0",
+   "focal": [
+    0.45,
+    0.5
+   ],
+   "source_url": "https://commons.wikimedia.org/wiki/File:The_Rex_Theatre,_Pittsburgh_(48171725757).jpg",
+   "licence_url": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  "opinion-keep-the-bus-lanes": {
+   "photo_id": "ph-036",
+   "file": "ph-036.jpg",
+   "caption": "File picture: a city bus on its route.",
+   "credit": "Photo: VtTN / Wikimedia Commons, CC BY 3.0",
+   "focal": [
+    0.35,
+    0.55
+   ],
+   "source_url": "https://commons.wikimedia.org/wiki/File:MTC_Bus_21G.JPG",
+   "licence_url": "https://creativecommons.org/licenses/by/3.0"
+  },
+  "wren-brewery-expansion": {
+   "photo_id": "ph-094",
+   "file": "ph-094.jpg",
+   "caption": "File picture: a brick industrial building beside a road.",
+   "credit": "Photo: MBH / Wikimedia Commons, CC BY 4.0",
+   "focal": [
+    0.4,
+    0.55
+   ],
+   "source_url": "https://commons.wikimedia.org/wiki/File:Baltic_Shipyard_01.jpg",
+   "licence_url": "https://creativecommons.org/licenses/by/4.0"
+  },
+  "flood-barrier-test-succeeds": {
+   "photo_id": "ph-021",
+   "file": "ph-021.jpg",
+   "caption": "File picture: gates of a river barrier.",
+   "credit": "Photo: Beckamrajeev / Wikimedia Commons, CC BY-SA 3.0",
+   "focal": [
+    0.5,
+    0.55
+   ],
+   "source_url": "https://commons.wikimedia.org/wiki/File:Grand_Anicut_kallanai.JPG",
+   "licence_url": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "long-read-last-ferryman": {
+   "photo_id": "ph-016",
+   "file": "ph-016.jpg",
+   "caption": "File picture: small boats drawn up on a shore.",
+   "credit": "Photo: epidemiks / Wikimedia Commons, CC BY 2.0",
+   "focal": [
+    0.28,
+    0.62
+   ],
+   "source_url": "https://commons.wikimedia.org/wiki/File:01MamallapuramBeachView.jpg",
+   "licence_url": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "riverton-rovers-late-winner": {
+   "photo_id": "ph-055",
+   "file": "ph-055.jpg",
+   "caption": "File picture: a floodlit football ground on match night.",
+   "credit": "Photo: RickDikeman / Wikimedia Commons, CC BY-SA 4.0",
+   "focal": [
+    0.5,
+    0.6
+   ],
+   "source_url": "https://commons.wikimedia.org/wiki/File:Mapfre-stadium-hosts-USA-Mexico_11-11-2016.JPG",
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "school-science-fair-winners": {
+   "photo_id": "ph-020",
+   "file": "ph-020.jpg",
+   "caption": "File picture: fast water below a dam.",
+   "credit": "Photo: 1504Naveen kumar / Wikimedia Commons, CC0",
+   "focal": [
+    0.5,
+    0.6
+   ],
+   "source_url": "https://commons.wikimedia.org/wiki/File:Mettur_dam_IMG_0010.jpg",
+   "licence_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+  },
+  "library-extends-opening-hours": {
+   "photo_id": "ph-069",
+   "file": "ph-069.jpg",
+   "caption": "File picture: the front of an old civic building.",
+   "credit": "Photo: Fred Romero from Paris, France / Wikimedia Commons, CC BY 2.0",
+   "focal": [
+    0.4,
+    0.45
+   ],
+   "source_url": "https://commons.wikimedia.org/wiki/File:Bilbao_-_Azkuna_Zentroa_(29131879462).jpg",
+   "licence_url": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "night-market-returns": {
+   "photo_id": "ph-039",
+   "file": "ph-039.jpg",
+   "caption": "File picture: shoppers crowd a market street.",
+   "credit": "Photo: McKay Savage from London, UK / Wikimedia Commons, CC BY 2.0",
+   "focal": [
+    0.5,
+    0.6
+   ],
+   "source_url": "https://commons.wikimedia.org/wiki/File:India_-_Sights_%26_Culture_-_002_-_crowd_shopping_(342046315).jpg",
+   "licence_url": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "opinion-in-defence-of-the-market": {
+   "photo_id": "ph-040",
+   "file": "ph-040.jpg",
+   "caption": "File picture: produce laid out for sale at a roadside market.",
+   "credit": "Photo: Surya Prakash.S.A. / Wikimedia Commons, CC BY-SA 3.0",
+   "focal": [
+    0.45,
+    0.55
+   ],
+   "source_url": "https://commons.wikimedia.org/wiki/File:Manihot_esculenta_in_Saidhapettai1.JPG",
+   "licence_url": "https://creativecommons.org/licenses/by-sa/3.0"
+  }
+ },
+ "quote": {
+  "long-read-last-ferryman": "The river tells you things. You learn what the water will do before it does it. You cannot learn that from a book."
+ }
+}
