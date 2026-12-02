@@ -1,10 +1,14 @@
-import { nameFromSlug } from "./date";
+import { longDate, nameFromSlug } from "./date";
 import type { EditionInfo, EditionSource, PageInfo, ReaderConfig, TextPage, ZoneSet } from "./types";
 
 const join = (base: string, p: string) => base.replace(/\/+$/, "") + "/" + p.replace(/^\/+/, "");
 /** A message that is safe to show a reader as it is (plain words, no codes, no URLs). */
 export class FriendlyError extends Error {
   readonly friendly = true;
+}
+/** The address names a date that has no published edition: the reader offers the latest one. */
+export class MissingEdition extends FriendlyError {
+  readonly missing = true;
 }
 async function getJson<T>(url: string): Promise<T> {
   const r = await fetch(url);
@@ -23,14 +27,24 @@ export function imageLevels(base: string, images: unknown): Record<number, strin
 export class HttpSource implements EditionSource {
   constructor(private base: string, private paper: string) {}
 
-  async edition(date?: string): Promise<EditionInfo> {
-    const q = date && date !== "latest" ? `?date=${encodeURIComponent(date)}` : "";
-    const r = await fetch(join(this.base, `/v1/public/papers/${encodeURIComponent(this.paper)}/editions${q}`));
+  private async list(query = ""): Promise<{ body: any; list: any[] }> {
+    const r = await fetch(join(this.base, `/v1/public/papers/${encodeURIComponent(this.paper)}/editions${query}`));
     if (r.status === 404) throw new FriendlyError("This paper was not found.");
+    if (r.status === 400 && query) return { body: {}, list: [] }; // not a date at all
     if (!r.ok) throw new Error(`${r.status}`);
     const body = await r.json();
-    const list: any[] = Array.isArray(body) ? body : body.editions ?? body.items ?? [];
-    if (!list.length) throw new FriendlyError("No edition published yet.");
+    return { body, list: Array.isArray(body) ? body : body.editions ?? body.items ?? [] };
+  }
+
+  async dates(): Promise<string[]> {
+    const { list } = await this.list();
+    return [...new Set(list.map((e) => String(e.date).slice(0, 10)))].sort().reverse();
+  }
+
+  async edition(date?: string): Promise<EditionInfo> {
+    const dated = !!date && date !== "latest";
+    const { body, list } = await this.list(dated ? `?date=${encodeURIComponent(date!)}` : "");
+    if (!list.length) throw dated ? new MissingEdition(`There is no published edition for ${longDate(date!)}.`) : new FriendlyError("No edition published yet.");
     // newest date first; on the same day the most recently published edition wins
     const e = [...list].sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.published_at ?? "").localeCompare(String(a.published_at ?? "")))[0];
     return { id: e.id, paper: (!Array.isArray(body) && body.paper?.name) || this.paper, date: String(e.date).slice(0, 10), pages: e.pages ?? e.page_count ?? 0, version: e.version };
@@ -44,6 +58,7 @@ export class HttpSource implements EditionSource {
       no: p.no ?? p.page ?? i + 1,
       image: p.image ?? { w: p.w, h: p.h },
       images: imageLevels(this.base, p.images),
+      ...(p.section ? { section: String(p.section) } : {}),
       zonesUrl: join(this.base, `/v1/public/pages/${p.id}/zones`),
       textUrl: p.text_url ? abs(this.base, p.text_url) : null,
       pdfUrl: p.pdf_url ? abs(this.base, p.pdf_url) : null,
@@ -59,8 +74,13 @@ export class HttpSource implements EditionSource {
 export class StaticSource implements EditionSource {
   constructor(private base: string, private paper: string) {}
 
-  async edition(): Promise<EditionInfo> {
+  async dates(): Promise<string[]> {
+    return [(await getJson<{ date: string }>(join(this.base, "latest.json"))).date];
+  }
+
+  async edition(date?: string): Promise<EditionInfo> {
     const l = await getJson<{ sha: string; paper?: string; name?: string; date: string; pages?: number }>(join(this.base, "latest.json"));
+    if (date && date !== "latest" && date !== l.date) throw new MissingEdition(`There is no published edition for ${longDate(date)}.`);
     return { id: l.sha, paper: l.name ?? nameFromSlug(l.paper ?? this.paper), date: l.date, pages: l.pages ?? 0 };
   }
 
