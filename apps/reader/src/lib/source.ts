@@ -1,3 +1,4 @@
+import { nameFromSlug } from "./date";
 import type { EditionInfo, EditionSource, PageInfo, ReaderConfig, TextPage, ZoneSet } from "./types";
 
 const join = (base: string, p: string) => base.replace(/\/+$/, "") + "/" + p.replace(/^\/+/, "");
@@ -46,6 +47,7 @@ export class HttpSource implements EditionSource {
       zonesUrl: join(this.base, `/v1/public/pages/${p.id}/zones`),
       textUrl: p.text_url ? abs(this.base, p.text_url) : null,
       pdfUrl: p.pdf_url ? abs(this.base, p.pdf_url) : null,
+      vectorUrl: p.pdf_url ? abs(this.base, p.pdf_url) : join(this.base, `/v1/public/pages/${p.id}/pdf`),
     })).sort((a, b) => a.no - b.no);
   }
 
@@ -58,8 +60,8 @@ export class StaticSource implements EditionSource {
   constructor(private base: string, private paper: string) {}
 
   async edition(): Promise<EditionInfo> {
-    const l = await getJson<{ sha: string; paper?: string; date: string; pages?: number }>(join(this.base, "latest.json"));
-    return { id: l.sha, paper: l.paper ?? this.paper, date: l.date, pages: l.pages ?? 0 };
+    const l = await getJson<{ sha: string; paper?: string; name?: string; date: string; pages?: number }>(join(this.base, "latest.json"));
+    return { id: l.sha, paper: l.name ?? nameFromSlug(l.paper ?? this.paper), date: l.date, pages: l.pages ?? 0 };
   }
 
   async pages(ed: EditionInfo): Promise<PageInfo[]> {
@@ -71,7 +73,7 @@ export class StaticSource implements EditionSource {
       return {
         id: `${ed.id}:${no}`, no, image: meta.image,
         images: Object.fromEntries(m.widths.map((w) => [w, `${dir}/w${w}.${m.format}`])),
-        zonesUrl: `${dir}/zones.json`, textUrl: `${dir}/text.json`, pdfUrl: `${dir}/page.pdf`,
+        zonesUrl: `${dir}/zones.json`, textUrl: `${dir}/text.json`, pdfUrl: `${dir}/page.pdf`, vectorUrl: `${dir}/page.pdf`,
       };
     }));
   }

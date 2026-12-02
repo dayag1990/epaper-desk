@@ -151,7 +151,101 @@ I. THIS LOOK IS THE CORE DESIGN SYSTEM. Add to OVERNIGHT.md, and to CLAUDE.md as
 
 ---
 
+# Message 6 (received 2026-12-02 after message 5): sections A to H
+
+Hold W4 until these are in OVERNIGHT.md. Sections A–H follow:
+
+MORNING-BATCH, sent early. Add to OVERNIGHT.md word for word. Order of work unchanged.
+
+A. W4 LOOK IS REPLACED. Drop the cream / serif / red / blue look. Keep W4's safety rules: chrome only, behind one switch, gate, 06:30 IST cutoff.
+Colours
+- Ground white #FFFFFF. Text and chrome black #111111. Workspace grey #D6D6D2. Hairlines #C4C4BF. Secondary text #4D4D4D.
+- Printing-ink colours for STATUS ONLY, always as fills behind black text: cyan #00AEEF = selected, yellow #FFF200 = in review or warning, magenta #EC008C = error (overset, print check failed). Never as text colour, never as decoration.
+Type
+- One font: Libre Franklin (OFL, self-hosted), weights 400 / 600 / 800. No serif in app chrome, no monospace, no ALL-CAPS letter-spaced labels. Sentence case everywhere.
+Buttons
+- border-radius 10px 0 10px 0 (top-left and bottom-right rounded, other two square). Primary: black fill, white text. Secondary: white fill, 1.5px black border. Min height 44px. Two-part toggle: first part 10px 0 0 0, last part 0 0 10px 0.
+Banned
+- Gradients, shadows, rounded cards, stat tiles, step or pipeline strips, hero titles, marketing sentences, emoji. Use rules and tables.
+Chrome
+- Black top bar: registration-mark logo + "Forme", paper switcher, Editions / Sources / Articles / Editor / Reader, user. Active item: white text, 3px yellow underline.
+- Toolbar below: previous / next day, date in bold, edition dropdown, Flatplan | List toggle. Right side: Run edition (primary), Open e-paper.
+
+B. EDITIONS SCREEN = FLATPLAN
+- All pages of the edition in a row on the grey workspace, in print order. Facing pages (2–3, 4–5) touch as spreads. Scrolls sideways on small screens.
+- Each page is a real thumbnail of the rendered page with a 1px black keyline. Under it: folio, section, fill %, status chip (Approved = outlined, In review = yellow, Overset or failed = magenta).
+- Problems are marked ON the thumbnail, e.g. a "+4 lines" tag where text runs over.
+- Click selects a page (3px cyan outline). Double-click opens it in the editor.
+- Below, three ruled panels for the selected page:
+  1. Stories on this page: headline, columns and depth, fit ("Fits", "4 lines over", "9 lines short"). Buttons: Open in editor, Auto-fit page.
+  2. Print check for this page: colour, ink limit, lowest photo ppi, fonts, black text. Failures in magenta. Buttons: Print PDF, Preflight report.
+  3. Story tray: unplaced stories with source and word count, a Place action. Buttons: Add feed, Upload XML.
+- Black status line at the bottom: pages, stories placed, stories in tray, pages overset, print checks failing.
+- List view shows the same data as a dense table.
+- Same tokens on login, Sources, Articles, editor chrome and reader chrome.
+
+C. SPEED
+- Thumbnails about 400 px wide, WebP or JPEG, under ~40 KB each, lazy-loaded, cached per page version. The full page loads only on click. Editions screen usable in under 2 s on 4G.
+
+D. READER (add to W3)
+- Tapping a story highlights it only while its panel is open. Closing the panel or tapping elsewhere clears it. No blur left on the page.
+- Bug clue: sharp tiles currently load only after returning from an article. Zooming alone must load them.
+- Editor / Admin links still showed in a private tab at 23:30 IST. Confirm they are gone after the W3 deploy.
+
+E. EDITOR CHECK (add to the gate)
+- As an editor on a copy edition: add three paragraphs to a story. The page must refit or mark the story overset clearly. Layout must not break. Undo restores it.
+
+F. REPORT
+- Add screenshots of the flatplan at 390 and 1440 px, and say whether the new look is switched on.
+
+G. PUBLIC READER LOOK AND FEEL (add to W3, same gate). Add to OVERNIGHT.md.
+Goal: a reader a newspaper would be proud to put its name on.
+Chrome
+- Slim black top bar: the PAPER'S own name (never Forme), date picker for past editions, "Page 3 of 6" selector, Search, Share, Download PDF. No Editor or Admin links. "Powered by Forme" only as small footer text.
+- Same tokens as section A: white, black, Libre Franklin, your button shape, cyan for selection. No gradients, shadows or rounded cards.
+- Page sits on the grey workspace (#D6D6D2) with a 1px black keyline.
+Page view
+- Opens fitted: fit width on a phone, fit height on desktop, with a two-page spread option on wide screens.
+- Zoom: pinch, double-tap to zoom into that column, + and − buttons, and a Fit button. Sharp at every level.
+- Move between pages: swipe on a phone, arrow keys and edge arrows on desktop. Next and previous pages preloaded, no layout jump.
+- Page strip: thumbnails with folio and section. Collapsible bar on desktop, bottom sheet on a phone.
+Story view
+- Desktop hover shows a thin cyan outline on the story. Tap or click opens it.
+- Phone: full-screen sheet. Desktop: side panel, page stays visible.
+- Clean reading layout: headline, byline, photo with caption and credit, body about 18px in the paper's own text font, max 68 characters per line. Text size A− / A+. Previous / next story. "Back to page".
+- A story continued on another page reads as one story.
+- Highlight clears when the panel closes. Text is selectable.
+Find and share
+- Search inside the edition: results show page number and a snippet; tapping jumps to the page with the story highlighted.
+- Stories list grouped by page and section.
+- Every date, page and story has its own link, so a shared link opens that exact story.
+Phone
+- Bottom bar with four actions in thumb reach: Pages, Stories, Search, Share. Bars hide while zoomed or reading.
+States
+- "Saved for offline" as a small status, not a button.
+- Unpublished or missing edition: a plain message with a link to the latest edition.
+Proof
+- Screenshots on a phone viewport and at 1440 px: fitted page, 200% zoom, story view, search results, page strip.
+- First page visible in under 3 s on 4G.
+
+H. ADAPTIVE EVERYWHERE (app and public reader). Add to OVERNIGHT.md.
+- One layout that adapts, no separate mobile site. Check at 360, 390, 768, 1024, 1280, 1440 and 1920 px, portrait and landscape.
+- Phone: toolbars wrap, menus stack, the flatplan and wide tables scroll sideways inside their own box, panels stack in one column, touch targets at least 44 px.
+- Tablet: two panels per row. Desktop: three.
+- Editor: full editing from 1024 px. Below that, pages open view-only with a clear "open on a larger screen to edit" note.
+- Reader: fit width on phones, fit height on desktop, spread view on wide screens, bottom bar on phones.
+- Nothing cut off, no sideways scroll of the whole page, no overlapping text at any size.
+- Proof: screenshots of the flatplan and the reader at 390, 768 and 1440 px.
+
+---
+
+# Message 7 (received about 2026-12-02 18:47 UTC)
+
+Lead: before any deploy or cutoff decision, read the real time with `date -u`. Never estimate it.
+
+---
+
 # Build session notes (NOT the owner's words)
 
 - Order from messages 2 and 4: W1 first and alone; then W9 with W2 at top priority, then W3, then W8, then W4. W5, W6 and W7 as written in message 1 (W6 only after W1-W5 are merged).
-- **Sections A to H of the design brief have not been received.** Message 5 is section I and says sections A, B, G and H define "Forme UI"; none of A-H reached the session (searched the session log). Nothing is invented for them. Until they arrive, W4 in message 1 is the only written definition of the Forme look; message 5's rules (shared package, docs/DESIGN.md, CLAUDE.md line, /design page, gate check, branding limits) apply on top of it. When A-H arrive, paste them here word for word.
+- Sections A to H arrived (message 6). Section A **replaces** the W4 look written in message 1 (no cream, serif, red/blue); W4's safety rules stay: chrome only, behind one switch, gate, 06:30 IST cutoff. D and G add to W3; E adds to the gate; B and C are the editions screen; F adds to the report; H applies to app and reader. A, B, G and H are "Forme UI" (message 5). Order of work unchanged.
