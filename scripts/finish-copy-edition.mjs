@@ -70,7 +70,9 @@ for (const a of arts) {
   const p = photos.photos[slug];
   if (p) {
     const bytes = await sharp(join(PHOTOS, p.file)).rotate().resize({ width: 3600, height: 3600, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 88 }).toBuffer();
-    const up = await call("POST", "/v1/assets", bytes, { "content-type": "image/jpeg" });
+    const form = new FormData();
+    form.set("file", new Blob([bytes], { type: "image/jpeg" }), p.file);
+    const up = await call("POST", "/v1/assets", form);
     if (up.status !== 201) fail(`could not upload ${p.file}`, up);
     o.photo = { asset_id: up.json.asset.id, caption: p.caption, credit: p.credit, focal: p.focal };
   }

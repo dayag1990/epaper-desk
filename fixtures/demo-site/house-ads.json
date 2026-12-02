@@ -1,8 +1,33 @@
 {
  "note": "Fictional house advertisements for the demo edition. None of these businesses exists.",
  "ads": [
-  { "head": "Tanners Quay Bakehouse", "sub": "Warm loaves from seven every morning", "body": ["Sourdough, seeded rye and Saturday cinnamon knots. Under the green awning by the landing stage. A fictional business."] },
-  { "head": "Bellwether Cycle Works", "sub": "Winter service, lights and brakes checked", "body": ["Drop your bicycle in before work and ride it home the same evening. 14 Maltings Yard. A fictional business."] },
-  { "head": "The Lantern Room", "sub": "A winter season of plays, readings and song", "body": ["Doors open at seven. Tickets at the box office on Chandlers Row. A fictional venue."] }
+  {
+   "head": "Tanners Quay Bakehouse",
+   "sub": "Warm loaves from seven every morning",
+   "body": [
+    "Sourdough, seeded rye and Saturday cinnamon knots. Under the green awning by the landing stage. A fictional business."
+   ]
+  },
+  {
+   "head": "Bellwether Cycle Works",
+   "sub": "Winter service, lights and brakes checked",
+   "body": [
+    "Drop your bicycle in before work and ride it home the same evening. 14 Maltings Yard. A fictional business."
+   ]
+  },
+  {
+   "head": "The Lantern Room",
+   "sub": "A winter season of plays, readings and song",
+   "body": [
+    "Doors open at seven. Tickets at the box office on Chandlers Row. A fictional venue."
+   ]
+  },
+  {
+   "head": "Marlow Lane Nursery",
+   "sub": "Winter pots, bulbs and evergreen wreaths",
+   "body": [
+    "Open daily from nine until dusk, past the second bridge. A fictional business."
+   ]
+  }
  ]
 }

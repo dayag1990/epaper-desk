@@ -205,7 +205,7 @@ ${P} .textad .body{columns:1;text-align:center;font-size:15px}
 ${P} .textad .body p{text-indent:0}
 ${P} .story.textad[data-type="adverts-strip"]{min-height:210px}
 ${P} .story.textad[data-type="adverts-quarter"]{min-height:380px}
-${P} .stack>.story.textad[data-type="adverts-column"]{min-height:460px;flex:1 0 auto}
+${P} .stack>.story.textad[data-type="adverts-column"]{min-height:300px;flex:1 0 auto}
 ${P} .story.textad[data-type="adverts-column"] .head{font-size:calc(36px * var(--hs,1))}
 /* front page: masthead with ears, teaser strip, date bar */
 ${P} .mast{align-items:stretch;gap:24px;padding:16px 22px 14px;margin:0}

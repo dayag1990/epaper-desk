@@ -108,8 +108,8 @@ export function assignPages(articles: readonly Article[], pages?: number): PageS
   const briefs = pool().filter(isBrief).slice(0, 3);
   briefs.forEach(take);
   if (briefs.length < 3) {
-    // three, when the inside pages keep at least two stories each; stories without a picture first; local ones stay for the city page
-    const spare = pool().length - 2 * Math.max(0, N - 1 - (feature ? 1 : 0));
+    // up to three, when the inside pages keep four stories each (a news page needs its mid-size stories AND a briefs strip); stories without a picture first; local ones stay for the city page
+    const spare = Math.max(2 - briefs.length, pool().length - 4 * Math.max(0, N - 1 - (feature ? 1 : 0)));
     const short = pool().filter((a) => !isOpinion(a) && words(a) <= 190).sort((a, b) => Number(!!a.images.length) - Number(!!b.images.length) || Number(isCity(a) && !!a.images.length) - Number(isCity(b) && !!b.images.length) || words(a) - words(b));
     for (const a of short.slice(0, Math.max(0, Math.min(3 - briefs.length, spare)))) briefs.push(take(a));
   }
@@ -255,6 +255,8 @@ function build(spec: PageSpec, no: number, t: Template, ads: HouseAd[], adNo: nu
       add(it, "lead");
     }
     rail.forEach((a, i) => add(storyItem(a, no, ++n, lead ? 3 : 8, "brief", t, { ...(i === 0 ? { kicker: "In brief" } : {}), extra: { stack: "rail" } })));
+    // a column with fewer than three briefs closes with an advertisement instead of empty paper
+    if (lead && rail.length && rail.length < 3 && ad) add(adItem(ad, no, 1, 3, "column", { stack: "rail" }));
     const spans = rowSpans(spec.stories.length, variant).flat();
     spec.stories.forEach((a, i) => add(storyItem(a, no, ++n, spans[i]!, "second", t), spans[i]! >= 5 ? "wide" : "second"));
     stripBriefs(spec.briefs.slice(3));
@@ -272,13 +274,17 @@ function build(spec: PageSpec, no: number, t: Template, ads: HouseAd[], adNo: nu
   } else {
     const list = spec.stories;
     const spans = rowSpans(list.length, variant + (spec.type === "news" ? 0 : 0)).flat();
+    const widest = spans.indexOf(Math.max(...spans, 0));
     list.forEach((a, i) => {
       const span = spans[i]!;
-      const rank = i === 0 ? "second" : "minor";
+      const rank = i === widest ? "second" : "minor";
       add(storyItem(a, no, ++n, span, rank, t), spec.type === "city" ? (span >= 5 ? "wide" : i % 2 ? "minor" : "small") : span >= 5 ? "wide" : span <= 2 ? "tall" : "minor");
     });
     // one tinted panel on a news page, never on the first story
-    if (spec.type === "news" && items.length > 1) items[items.length - 1]!.block = "panel";
+    if (spec.type === "news" && items.length > 1) {
+      const op = list.findIndex(isOpinion);
+      items[op >= 0 ? op : items.length - 1]!.block = "panel";
+    }
     stripBriefs(spec.briefs);
     if (withAd && ad) add(adItem(ad, no, 1, 8, spec.type === "city" && list.length < 4 ? "quarter" : "strip"));
   }
@@ -302,7 +308,7 @@ function lineTargets(items: readonly PageItem[]): Map<string, number> {
 const HS: Record<string, number[]> = {
   lead: [1, 1.08, 0.92, 1.16, 1.25, 0.85, 1.35, 1.5, 1.65],
   second: [1, 0.92, 1.1, 0.84, 1.12, 0.78],
-  minor: [1, 0.9, 1.12, 0.82, 1.24, 0.76, 1.36, 0.72, 1.46],
+  minor: [1, 0.9, 1.12, 0.82, 1.2, 0.76],
   brief: [1, 0.92, 1.08, 0.86, 1.16, 0.82, 1.24, 0.8, 1.3],
 };
 
@@ -388,15 +394,26 @@ export async function planTyped(engine: LayoutEngine, input: readonly Article[],
         if (r.fill <= MAX) res = await search(px);
       }
     } else {
-      // still short with the tallest photos: larger text, within the template's own limit and never past 15.5 px
-      for (let px = start + 0.5; px <= Math.min(t.body.max_px, 15.5) && res.r.fill < 0.9; px += 0.5) {
+      // still short with the tallest photos: slightly larger text (a quarter step at a time), never past 14.5 px unless the page is really empty
+      for (let px = start + t.body.step_px; px <= Math.min(t.body.max_px, 15.5) && res.r.fill < (px <= start + 1.5 ? 0.955 : 0.9); px += t.body.step_px * 2) {
         const next = await search(px);
         if (next.over) break;
-        res = next;
+        if (next.r.fill > res.r.fill) res = next;
       }
     }
+    // still a gap under a page with a shallow advertisement: take the deeper standard size
+    if (res.r.fill < 0.945 && b.items.some((i) => i.slot === "adverts-strip")) {
+      const shallow = b.items;
+      b.items = shallow.map((i) => (i.slot === "adverts-strip" ? { ...i, slot: "adverts-quarter" } : i));
+      const deeper = await search(start);
+      if (!deeper.over && deeper.r.fill > res.r.fill) res = deeper;
+      else b.items = shallow;
+    }
     const f = res.r;
-    const score = (f.fill > 1 ? 100 + f.fill : 0) + Math.max(0, 0.9 - f.fill) * 100 + (f.hole_pct ?? 0) + Math.abs(f.body_px - start) * 1.5;
+    // photos the rows had to pull into a narrow strip: a good arrangement needs none
+    const snap = await engine.snapshot("ed_typed", [{ doc: f.doc, template: t }], articles);
+    const stretched = snap.pages[0]!.frames.filter((x) => x.role === "image" && x.w > 0 && x.h > 0).reduce((n, x) => n + Math.max(0, 0.9 - x.w / x.h) * 30, 0);
+    const score = stretched + (f.fill > 1 ? 100 + f.fill : 0) + Math.max(0, 0.9 - f.fill) * 100 + (f.hole_pct ?? 0) + Math.abs(f.body_px - start) * 1.5;
     return { fit: f, score };
   }
 
@@ -405,7 +422,7 @@ export async function planTyped(engine: LayoutEngine, input: readonly Article[],
     for (;;) {
       let best: { s: Solved; spec: PageSpec } | null = null;
       // a few arrangements: row widths, and which stories share a row
-      const orders = [spec.stories, [...spec.stories].sort((a, b) => words(b) - words(a))];
+      const orders = [[...spec.stories].sort((a, b) => words(b) - words(a)), spec.stories];
       if (spec.stories.length > 3) { const s = [...spec.stories].sort((a, b) => words(b) - words(a)); orders.push([s[0]!, s[s.length - 1]!, ...s.slice(1, -1)]); }
       const seen = new Set<string>();
       for (const stories of orders) {
@@ -415,7 +432,7 @@ export async function planTyped(engine: LayoutEngine, input: readonly Article[],
             if (seen.has(key) || (best && !withAd && best.s.fit.fill <= 1 && spec.ad)) continue;
             seen.add(key);
             const sp = { ...spec, stories };
-            const b = build(sp, no, t, ads, no - 2 < 0 ? 0 : no - 2, variant, withAd, sp.lead ? overrides[sp.lead.id]?.quote : undefined);
+            const b = build(sp, no, t, ads, no < 2 ? ads.length - 1 : no - 2, variant, withAd, sp.lead ? overrides[sp.lead.id]?.quote : undefined);
             const by = sp.lead ? overrides[sp.lead.id]?.quote_by : undefined;
             b.items = stamp(b.items).map((it) => (by && it.block === "quote" ? { ...it, text: { ...it.text!, sub: by } } : it));
             await headlines(sp, no, t, b, furniture);
