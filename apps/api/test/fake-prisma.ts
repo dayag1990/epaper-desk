@@ -46,7 +46,7 @@ function table(pk: string[] | string = "id", defaults: () => Row = () => ({})) {
       const r = rows.find((x) => match(x, w)); if (!r) throw new Error("no row");
       Object.assign(r, data); return { ...r };
     },
-    async upsert({ where, create, update }: any) { const r = rows.find((x) => match(x, where)); if (r) { Object.assign(r, update); return { ...r }; } return t.create({ data: create }); },
+    async upsert({ where, create, update }: any) { const w = Object.fromEntries(Object.entries(where).flatMap(([k, v]) => (v && typeof v === "object" && !(v instanceof Date) ? Object.entries(v) : [[k, v]]))); const r = rows.find((x) => match(x, w)); if (r) { Object.assign(r, update); return { ...r }; } return t.create({ data: create }); },
     async updateMany({ where, data }: any) { const hit = rows.filter((x) => match(x, where)); hit.forEach((r) => Object.assign(r, data)); return { count: hit.length }; },
     async deleteMany({ where }: any = {}) { for (let i = rows.length - 1; i >= 0; i--) if (match(rows[i]!, where)) rows.splice(i, 1); return {}; },
   };
