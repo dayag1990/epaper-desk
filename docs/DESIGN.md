@@ -86,6 +86,15 @@ Import from `@epaper/theme/forme` (styles in `packages/theme/forme.css`). All ar
 
 ![message](design/message.png)
 
+## The editions screen (flatplan, section B)
+
+Pages in print order, facing pages touching. A page picture is the 400 px image of the last built e-paper (made with the PDF), kept by the
+signed-in browser; a page without one is drawn as a layout sketch from its snapshot. The tag on a page says how far text runs over as a
+percentage ("+5% over"): the server does not yet record a line count. Click selects, double-click opens the editor.
+
+The newspaper page is in the same document as the editor's chrome. A rule in `forme-chrome.css` must never start from a bare element or a
+class the page renderer uses (`.sheet`, `.head`, `.body` and so on): a test checks this, and the line-break proofs run with the switch on.
+
 ## The check
 
 `node scripts/design-check.mjs` (also run by `packages/theme` vitest, so it is in the test gate) fails on colours or fonts outside
