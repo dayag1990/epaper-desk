@@ -7,6 +7,7 @@ import type { FileDriver } from "../files/index.js";
 import { emitWebhook, enqueue } from "../lib/enqueue.js";
 import { storeFile } from "../lib/store.js";
 import { publishEvent } from "../events.js";
+import { assertEditionIdOpen, assertEpaperOpen } from "../lib/frozen.js";
 import type { App } from "./types.js";
 
 const Id = z.object({ id: z.string().uuid() });
@@ -24,7 +25,7 @@ const hostOf = (req: any) => `${req.protocol}://${req.headers["x-forwarded-host"
 
 export function epaperRoutes(app: App, driver: FileDriver) {
   const loadEd = async (id: string, paper_id: string) => {
-    const e = await prisma.epEdition.findFirst({ where: { id, paper_id } });
+    const e = await prisma.epEdition.findFirst({ where: { id, paper_id, status: { not: "removed" } } });
     if (!e) throw notFound("That e-paper edition");
     return e;
   };
@@ -39,6 +40,7 @@ export function epaperRoutes(app: App, driver: FileDriver) {
     if (ct.startsWith("application/json")) {
       const b = z.object({ edition_id: z.string().uuid(), export_id: z.string().uuid().optional() }).safeParse(req.body);
       if (!b.success) throw new ApiError(400, "bad_request", "Send {edition_id} or upload a PDF.");
+      await assertEditionIdOpen(b.data.edition_id);
       const ex = await prisma.export.findFirst({
         where: { paper_id: p.paper_id, edition_id: b.data.edition_id, format: "pdf_screen", status: "done", ...(b.data.export_id ? { id: b.data.export_id } : {}) },
         orderBy: { created_at: "desc" },
@@ -62,7 +64,7 @@ export function epaperRoutes(app: App, driver: FileDriver) {
   });
 
   app.get("/v1/epaper/editions", { schema: { tags: ["epaper"] }, preHandler: requireRole() }, async (req) => {
-    const rows = await prisma.epEdition.findMany({ where: { paper_id: req.principal!.paper_id }, orderBy: { created_at: "desc" }, take: 100 });
+    const rows = await prisma.epEdition.findMany({ where: { paper_id: req.principal!.paper_id, status: { not: "removed" } }, orderBy: { created_at: "desc" }, take: 100 });
     return { items: rows.map((e) => ({ id: e.id, date: day(e.date), status: e.status, version: e.version, source: e.source, publish_at: e.publish_at })) };
   });
 
@@ -72,12 +74,37 @@ export function epaperRoutes(app: App, driver: FileDriver) {
     return { id: e.id, date: day(e.date), status: e.status, error: e.error, version: e.version, source: e.source, publish_at: e.publish_at, misses: e.misses, pages: pages.map((pg) => ({ id: pg.id, no: pg.no, version: pg.version, corrected: pg.corrected, zoned_by: pg.zoned_by })) };
   });
 
+  // The login-only preview: the same pages and tap areas the reader would get, for signed-in people of this paper only.
+  app.get("/v1/epaper/editions/:id/preview", { schema: { tags: ["epaper"], params: Id }, preHandler: requireRole() }, async (req) => {
+    const e = await loadEd(req.params.id, req.principal!.paper_id);
+    const pages = await currentPages(e.id);
+    const zones = pages.length ? await prisma.epZone.findMany({ where: { paper_id: req.principal!.paper_id, ep_page_id: { in: pages.map((x) => x.id) } } }) : [];
+    return {
+      id: e.id, date: day(e.date), status: e.status, version: e.version, edition_id: e.edition_id,
+      pages: pages.map((pg) => ({
+        id: pg.id, no: pg.no, w: pg.img_w, h: pg.img_h,
+        images: Object.keys(pg.img_keys as object).map(Number).sort((a, b) => a - b).map((w) => ({ w, url: `/v1/epaper/preview-pages/${pg.id}/image/${w}` })),
+        zones: zones.filter((z) => z.ep_page_id === pg.id).map((z) => ({ id: z.zone_id, title: z.title, url: z.url, rects: z.rects })),
+      })),
+    };
+  });
+
+  app.get("/v1/epaper/preview-pages/:id/image/:w", { schema: { tags: ["epaper"], params: z.object({ id: z.string().uuid(), w: z.coerce.number().int() }) }, preHandler: requireRole() }, async (req, reply) => {
+    const pg = await prisma.epPage.findFirst({ where: { id: req.params.id, paper_id: req.principal!.paper_id } });
+    if (!pg) throw notFound("That page");
+    await loadEd(pg.ep_edition_id, req.principal!.paper_id);
+    const key = (pg.img_keys as Record<string, string>)[String(req.params.w)];
+    if (!key) throw notFound("That image size");
+    return reply.header("content-type", key.endsWith(".webp") ? "image/webp" : "image/jpeg").header("cache-control", "private, no-store").send(await driver.get(key));
+  });
+
   app.put("/v1/epaper/editions/:id/pages/:no", {
     schema: { tags: ["epaper"], params: z.object({ id: z.string().uuid(), no: z.coerce.number().int().min(1) }), body: z.any() },
     preHandler: requireRole(...PUBLISH_ROLES),
   }, async (req, reply) => {
     const p = req.principal!;
     const e = await loadEd(req.params.id, p.paper_id);
+    await assertEpaperOpen(e);
     const data = req.body as Buffer;
     if (!Buffer.isBuffer(data) || data.subarray(0, 5).toString() !== "%PDF-") throw new ApiError(400, "not_a_pdf", "Send the corrected page as a one-page PDF.");
     const f = await storeFile(driver, p.paper_id, "pdf", "pdf", data, p.user_id);
@@ -99,6 +126,7 @@ export function epaperRoutes(app: App, driver: FileDriver) {
     const p = req.principal!;
     const pg = await prisma.epPage.findFirst({ where: { id: req.params.id, paper_id: p.paper_id } });
     if (!pg) throw notFound("That page");
+    await assertEpaperOpen(await loadEd(pg.ep_edition_id, p.paper_id));
     for (const z of req.body.zones) for (const [x, y, w, h] of z.rects) if (x + w > 1.000001 || y + h > 1.000001) throw new ApiError(400, "rect_outside", "A tap area runs past the edge of the page.");
     await prisma.$transaction([
       prisma.epZone.deleteMany({ where: { ep_page_id: pg.id } }),
@@ -109,11 +137,16 @@ export function epaperRoutes(app: App, driver: FileDriver) {
   });
 
   app.post("/v1/epaper/editions/:id/publish", {
-    schema: { tags: ["epaper"], params: Id, body: z.object({ at: z.string().datetime({ offset: true }).optional() }).default({}) },
+    schema: { tags: ["epaper"], params: Id, body: z.object({ at: z.string().datetime({ offset: true }).optional(), confirm_public: z.boolean().optional() }).default({}) },
     preHandler: requireRole(...PUBLISH_ROLES),
   }, async (req) => {
     const p = req.principal!;
     const e = await loadEd(req.params.id, p.paper_id);
+    await assertEpaperOpen(e);
+    if (e.edition_id && !req.body.confirm_public) {
+      const ed = await prisma.edition.findUnique({ where: { id: e.edition_id } });
+      if (ed?.origin === "import") throw new ApiError(409, "confirm_needed", "This is an imported edition. Publishing puts it on the public reader, where it can take the place of the edition readers see now. Confirm to go ahead.");
+    }
     if (e.status === "building" || e.status === "failed") throw new ApiError(409, "not_ready", "The e-paper is not built yet. Wait for it to finish.");
     const at = req.body.at ? new Date(req.body.at) : new Date();
     if (at.getTime() > Date.now() + 1000) {
@@ -137,6 +170,7 @@ export function epaperRoutes(app: App, driver: FileDriver) {
   app.post("/v1/epaper/editions/:id/rollback", { schema: { tags: ["epaper"], params: Id }, preHandler: requireRole(...PUBLISH_ROLES) }, async (req) => {
     const p = req.principal!;
     const e = await loadEd(req.params.id, p.paper_id);
+    await assertEpaperOpen(e);
     const latest = await prisma.epPage.findFirst({ where: { ep_edition_id: e.id, rolled_back: false, version: { gt: 1 } }, orderBy: [{ version: "desc" }, { no: "asc" }] });
     if (latest) {
       await prisma.epPage.update({ where: { id: latest.id }, data: { rolled_back: true } });
