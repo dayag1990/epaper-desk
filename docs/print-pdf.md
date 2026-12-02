@@ -31,6 +31,8 @@ Code: `packages/export/src/press/`. The worker job is `export.run` with format `
    and line break is the one Chromium drew.
    - Black, grey and near-grey text, rules and tints go to the black plate only. Greys darker than the profile's
      `full_black_lum` become 100% K. 100% K overprints; everything else knocks out.
+   - See-through pictures (cut-out photos) get a 1-bit stencil mask instead of a soft mask, so PDF/X-1a stays free
+     of transparency and the text wrapping round the outline stays visible. Soft edges become hard edges.
    - Other colours and all photos go through the newspaper ICC profile. Ghostscript does the conversion
      (its raster device). Photos above 200 ppi at printed size are scaled down; none is scaled up.
 3. The PDF/X identification, output intent (ICC profile embedded) and exact page boxes are written. One file per page
@@ -87,8 +89,8 @@ A rule that cannot be checked counts as failed.
 
 Reads only. Writes the print files, the report, a screen PDF, difference pictures and `print-check.txt`.
 Besides the preflight it checks that print pages look like screen pages (brightness over 3 mm blocks, print
-rendered through the newsprint profile), that every word sits within 0.5 pt of its place in the screen PDF,
-and that the edition's rows are unchanged. Needs `gs` (or `GS_BIN`), Poppler and the ICC profile (`PRINT_ICC_DIR`).
+rendered through the newsprint profile), that every word sits within 0.5 pt of its place in the screen PDF
+and can be seen on the printed page, and that the edition's rows are unchanged. Needs `gs` (or `GS_BIN`), Poppler and the ICC profile (`PRINT_ICC_DIR`).
 
 ## 6. Measured on the demo edition (build box, scratch copy)
 

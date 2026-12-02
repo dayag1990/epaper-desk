@@ -7,6 +7,7 @@ import { publishEvent } from "../events.js";
 import { templateSet } from "../templates.js";
 import { fetchAsset } from "./assets.js";
 import type { Envelope } from "../main.js";
+import { editionFrozen } from "../frozen.js";
 
 const stripDate = (d: Date) => d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).toUpperCase();
 
@@ -21,7 +22,7 @@ const reportOf = (fit: { fill_pct: number; state: string; overflow: boolean; ove
 /** Plan and fit the day's pages, then store each as a PageDoc (D3) with a version and a LayoutSnapshot (D4). Run twice = pages replaced, never doubled; approved pages are left alone. */
 export async function editionAutoplan(e: Envelope) {
   const ed = await prisma.edition.findFirst({ where: { id: e.payload.edition_id, paper_id: e.paper_id } });
-  if (!ed) return;
+  if (!ed || ed.removed_at || editionFrozen(ed)) return;
   try {
     const templates = templateSet(ed.template_set);
     // the masthead is the paper's own name (papers.name), not the demo name written in the template
@@ -62,7 +63,7 @@ export async function editionAutoplan(e: Envelope) {
 /** Measure and fit one page in Chromium, store the fit report and a snapshot for that version. If the fitted text size differs, it is saved as the next version by "system" (unless someone saved meanwhile). */
 export async function pageFit(e: Envelope) {
   const page = await prisma.page.findFirst({ where: { id: e.payload.page_id, paper_id: e.paper_id, deleted_at: null }, include: { edition: true } });
-  if (!page) return;
+  if (!page || editionFrozen(page.edition)) return;
   const doc0 = PageDocSchema.parse(page.doc);
   const templates = templateSet(page.edition.template_set);
   const tpl: Template = templates.find((t) => t.id === doc0.page.template) ?? templates.find((t) => t.id === page.template_id) ?? templates[0]!;

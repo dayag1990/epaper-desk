@@ -153,7 +153,9 @@ The backup service keeps a **ledger** (`/srv/epaper/b2-ledger.json`, one record 
 
 - Only ports 22, 80 and 443 are open. 8100, 8101, 8102 listen on the server itself only.
 - **The ops desk has no public name.** From a computer or a phone SSH app: `ssh -L 8101:127.0.0.1:8101 epaper@84.247.190.109`, then open http://localhost:8101 .
-- Switched off on the public address (use the tunnel with `-L 8100:127.0.0.1:8100`): changing or syncing sources, the source wizard, raw jobs, API keys, adding or changing people, webhooks.
+- Editors can add a news feed or upload an XML file on the public address (Sources, "Import stories"). Limits: 10 sources per paper, 6 fetches an hour, 50 stories per fetch, feed 5 MB, XML 10 MB, picture 8 MB.
+- Switched off on the public address (use the tunnel with `-L 8100:127.0.0.1:8100`): the website wizard, website and push sources, raw jobs, API keys, adding or changing people, paper settings, webhooks.
+- The demo edition (`ops/frozen-edition.conf`) is frozen: the server refuses every change to it. `scripts/reset-demo.sh` takes a safety copy, clears everything imported into riverton-herald and checks that edition's fingerprint.
 - Wrong passwords: 5 per address and account in 15 minutes, 20 per address, 30 per account per hour. A restart of the api container clears the counts.
 - Client login: `scripts/create-client.sh their@email` in your own SSH session. The temporary password shows once and must be changed at first sign-in. Run it again to reset it.
 - Your own login: the `@riverton.example` accounts were locked on 2026-12-02 (random passwords, thrown away). `scripts/create-admin.sh` sets a password you type.

@@ -8,6 +8,7 @@ import { prisma } from "../db.js";
 import { publishEvent } from "../events.js";
 import { day, driver, emitWebhook, loadArticles, storeFile, type JobCtx } from "../ctx.js";
 import type { Envelope } from "../main.js";
+import { epaperFrozen } from "../frozen.js";
 
 
 async function withTmp<T>(fn: (dir: string) => Promise<T>): Promise<T> {
@@ -35,7 +36,7 @@ async function savePage(paper_id: string, ep_edition_id: string, no: number, ver
 /** Build the tappable edition from a final PDF: page images at three sizes, text, and tap zones. Re-running replaces the half-built rows, never doubles them. */
 export async function epaperBuild(e: Envelope, job: JobCtx) {
   const ep = await prisma.epEdition.findFirst({ where: { id: e.payload.ep_edition_id, paper_id: e.paper_id } });
-  if (!ep || !ep.pdf_key || ["ready", "published", "scheduled"].includes(ep.status)) return;
+  if (!ep || !ep.pdf_key || ["ready", "published", "scheduled", "removed"].includes(ep.status) || (await epaperFrozen(ep))) return;
   try {
     const articles = await loadArticles(e.paper_id);
     let snapshot: ReturnType<typeof LayoutSnapshotSchema.parse> | undefined;
@@ -72,7 +73,7 @@ export async function epaperBuild(e: Envelope, job: JobCtx) {
 export async function epaperReplacePage(e: Envelope) {
   const { ep_edition_id, no, pdf_key } = e.payload;
   const ep = await prisma.epEdition.findFirst({ where: { id: ep_edition_id, paper_id: e.paper_id } });
-  if (!ep) return;
+  if (!ep || (await epaperFrozen(ep))) return;
   const srcHash = pdf_key.split("/").pop()!.split(".")[0]!;
   if (await prisma.epPage.findFirst({ where: { ep_edition_id: ep.id, no, src_hash: srcHash, rolled_back: false } })) return; // this very file was already applied
   const last = await prisma.epPage.findFirst({ where: { ep_edition_id: ep.id, no }, orderBy: { version: "desc" } });
@@ -95,7 +96,7 @@ export async function epaperReplacePage(e: Envelope) {
 /** A scheduled publish comes due. */
 export async function epaperPublish(e: Envelope) {
   const ep = await prisma.epEdition.findFirst({ where: { id: e.payload.ep_edition_id, paper_id: e.paper_id } });
-  if (!ep || ep.status !== "scheduled") return;
+  if (!ep || ep.status !== "scheduled" || (await epaperFrozen(ep))) return;
   await prisma.epEdition.update({ where: { id: ep.id }, data: { status: "published", published_at: new Date() } });
   await publishEvent({ type: "edition.published", paper_id: e.paper_id, ep_edition_id: ep.id, edition_id: ep.edition_id ?? null, date: day(ep.date), version: ep.version });
   const paper = await prisma.paper.findUniqueOrThrow({ where: { id: e.paper_id } });

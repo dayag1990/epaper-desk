@@ -71,7 +71,16 @@ export const printUrl = (e: { status: string; url: string | null; press?: { zip_
 /** The one thing to do next on an edition, in plain words. */
 export function nextStep(o: Overview): string {
   if (o.status === "planning") return "Planning the pages. This takes about a minute.";
+  if (o.frozen) return "This edition is frozen: nothing in it can change. You can open it and download files.";
+  if (o.plan_error && !o.pages.length) return `The pages could not be planned: ${o.plan_error}`;
   if (!o.pages.length) return "Press Auto-plan to lay out the pages from today's stories.";
+  if (o.origin === "import") {
+    const made = o.exports.find((e) => e.format === "pdf_screen");
+    if (!made) return "The pages are ready. Look at them in the editor if you like, then press Make PDF: you get the PDF and a private e-paper preview.";
+    if (made.status !== "done") return made.status === "failed" ? "The PDF could not be made. Try again." : "Making the PDF.";
+    if (!o.reader || o.reader.status === "building") return "The PDF is ready. Building the e-paper preview.";
+    if (o.reader.status === "ready") return "Open the private preview. Readers see this edition only if you press Publish.";
+  }
   const un = o.pages.filter((p) => p.status !== "approved").length;
   if (un) return `${un} page${un === 1 ? "" : "s"} still need${un === 1 ? "s" : ""} a look. Open them in the editor, then approve.`;
   const pdf = o.exports.find((e) => e.format === "pdf_screen");
@@ -84,4 +93,15 @@ export function nextStep(o: Overview): string {
   if (o.reader.status === "scheduled") return "Scheduled to go live.";
   return "The reader copy failed to build. Make the PDF again.";
 }
-export const isBusy = (o: Overview | null): boolean => !!o && (o.status === "planning" || o.exports.some((e) => e.status === "queued" || e.status === "running") || o.reader?.status === "building");
+export const isBusy = (o: Overview | null): boolean => !!o && (o.status === "planning" || o.exports.some((e) => e.status === "queued" || e.status === "running") || o.reader?.status === "building"
+  // an imported edition's preview follows its PDF by a moment
+  || (o.origin === "import" && !o.reader && o.exports.some((e) => e.format === "pdf_screen" && e.status === "done")));
+
+/** What pressing Publish on an imported edition will do to the public reader. */
+export function publishWarning(o: Overview): string {
+  const now = o.public_now;
+  const base = "Publish this imported edition? Everyone will be able to read it on the public reader.";
+  if (!now) return base;
+  const what = now.frozen ? `the ${now.date} demo edition` : `the ${now.date} edition`;
+  return o.date >= now.date ? `${base} It will take the place of ${what} that readers see now.` : `${base} Readers will still be shown ${what} first, because it has a later date.`;
+}

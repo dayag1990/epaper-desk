@@ -3,6 +3,7 @@ import { prisma } from "../db.js";
 import { audit, requireRole, WRITE_ROLES } from "../auth.js";
 import { notFound } from "../errors.js";
 import { enqueue } from "../lib/enqueue.js";
+import { assertOpen, editionFrozen, editionIdFrozen } from "../lib/frozen.js";
 import { pressView } from "../lib/press.js";
 import type { App } from "./types.js";
 
@@ -13,15 +14,22 @@ export function adminEditionRoutes(app: App) {
   // one call for the whole edition screen: pages with fill %, newest exports, and the reader copy
   app.get("/v1/admin/editions/:id/overview", { schema: { tags: ["admin"], params: Id }, preHandler: requireRole() }, async (req) => {
     const p = req.principal!;
-    const ed = await prisma.edition.findFirst({ where: { id: req.params.id, paper_id: p.paper_id } });
+    const ed = await prisma.edition.findFirst({ where: { id: req.params.id, paper_id: p.paper_id, removed_at: null } });
     if (!ed) throw notFound("That edition");
     const pages = await prisma.page.findMany({ where: { edition_id: ed.id, paper_id: p.paper_id, deleted_at: null }, orderBy: { no: "asc" } });
     const exps = await prisma.export.findMany({ where: { edition_id: ed.id, paper_id: p.paper_id }, orderBy: { created_at: "desc" }, take: 20 });
     const ep = await prisma.epEdition.findFirst({ where: { edition_id: ed.id, paper_id: p.paper_id }, orderBy: { created_at: "desc" } });
     const latest = new Map<string, (typeof exps)[number]>();
     for (const e of exps) if (!latest.has(e.format)) latest.set(e.format, e);
+    // what the public reader shows today: publishing something newer takes its place
+    const live = await prisma.epEdition.findMany({ where: { paper_id: p.paper_id, status: "published" }, orderBy: [{ date: "desc" }, { published_at: "desc" }], take: 1 });
+    const plan = ed.plan as { error?: string; unplaced?: string[] } | null;
+    const meta = ed.import_meta as { article_ids?: string[]; left_out?: number } | null;
     return {
-      id: ed.id, date: day(ed.date), name: ed.name, status: ed.status,
+      id: ed.id, date: day(ed.date), name: ed.name, status: ed.status, origin: ed.origin ?? null, frozen: editionFrozen(ed),
+      plan_error: plan?.error ?? null,
+      stories: meta ? { chosen: meta.article_ids?.length ?? 0, left_out: (meta.left_out ?? 0) + (plan?.unplaced?.length ?? 0) } : null,
+      public_now: live[0] ? { id: live[0].id, date: day(live[0].date), frozen: live[0].edition_id ? await editionIdFrozen(live[0].edition_id) : false } : null,
       pages: pages.map((g) => ({ id: g.id, no: g.no, fit_pct: g.fit_pct, status: g.status })),
       exports: [...latest.values()].map((e) => ({
         id: e.id, format: e.format, status: e.status, url: e.file_key ? `/v1/exports/${e.id}/download` : null,
@@ -35,8 +43,9 @@ export function adminEditionRoutes(app: App) {
   // approve every page that is not approved yet; each page keeps its own history entry
   app.post("/v1/admin/editions/:id/approve-all", { schema: { tags: ["admin"], params: Id }, preHandler: requireRole(...WRITE_ROLES) }, async (req) => {
     const p = req.principal!;
-    const ed = await prisma.edition.findFirst({ where: { id: req.params.id, paper_id: p.paper_id } });
+    const ed = await prisma.edition.findFirst({ where: { id: req.params.id, paper_id: p.paper_id, removed_at: null } });
     if (!ed) throw notFound("That edition");
+    assertOpen(ed);
     const pages = await prisma.page.findMany({ where: { edition_id: ed.id, paper_id: p.paper_id, deleted_at: null, status: { not: "approved" } } });
     let done = 0;
     for (const pg of pages) {

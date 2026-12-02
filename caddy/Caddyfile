@@ -34,12 +34,30 @@ app.formedesk.com {
 	encode gzip
 	import secure
 	header X-Frame-Options DENY
-	# fetching from other sites, raw jobs, keys and people are changed from this server only (never from outside)
+	# sources, raw jobs, keys, people, settings, webhooks and the push door are changed from this server only (never from outside).
+	# the api refuses the same list itself (apps/api/src/lib/publicedge.ts)
 	@serveronly {
 		method POST PUT PATCH DELETE
-		path /v1/sources /v1/sources/* /v1/jobs /v1/jobs/* /v1/members /v1/admin/members/* /v1/admin/keys/* /v1/webhooks /v1/webhooks/* /v1/admin/webhooks/*
+		path /v1/sources /v1/sources/* /v1/jobs /v1/jobs/* /v1/members /v1/members/* /v1/admin/sources /v1/admin/sources/* /v1/admin/members /v1/admin/members/* /v1/admin/keys /v1/admin/keys/* /v1/admin/paper /v1/admin/ai /v1/webhooks /v1/webhooks/* /v1/admin/webhooks /v1/admin/webhooks/* /v1/ingest /v1/ingest/*
 	}
 	handle @serveronly {
+		header Content-Type "application/json; charset=utf-8"
+		respond `{"code":"server_only","message":"This is switched off on the public address. Ask the desk owner to do it."}` 403
+	}
+	# editors import their own feeds and XML files: exactly these changes pass, anything else under /v1/import is refused
+	@importother {
+		method POST PUT PATCH DELETE
+		path /v1/import /v1/import/*
+		not {
+			method POST
+			path_regexp ^/v1/import/(feeds|files|editions|sources/[0-9a-f-]+/sync)$
+		}
+		not {
+			method DELETE
+			path_regexp ^/v1/import/sources/[0-9a-f-]+$
+		}
+	}
+	handle @importother {
 		header Content-Type "application/json; charset=utf-8"
 		respond `{"code":"server_only","message":"This is switched off on the public address. Ask the desk owner to do it."}` 403
 	}

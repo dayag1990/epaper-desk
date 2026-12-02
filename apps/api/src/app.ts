@@ -33,6 +33,8 @@ import { fontRoutes } from "./routes/fonts.js";
 import { opsInternalRoutes } from "./routes/ops-internal.js";
 import { eventRoutes } from "./routes/events.js";
 import { hub } from "./events.js";
+import { SERVER_ONLY_BODY, serverOnly } from "./lib/publicedge.js";
+import { importRoutes } from "./routes/import.js";
 
 async function holdsTemporaryPassword(req: import("fastify").FastifyRequest): Promise<boolean> {
   try {
@@ -47,6 +49,7 @@ export async function buildApp() {
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
   await app.register(cookie);
+  app.addHook("onRequest", async (req, reply) => { if (serverOnly(req)) return reply.status(403).send(SERVER_ONLY_BODY); });
   await app.register(swagger, {
     openapi: { info: { title: "E-Paper Desk API", version: "0.1.0" } },
     transform: jsonSchemaTransform,
@@ -64,6 +67,7 @@ export async function buildApp() {
         details: err.validation.map((v: any) => ({ where: v.instancePath || v.params?.issue?.path?.join?.("."), problem: v.message })),
       });
     }
+    if (err.statusCode === 413) return reply.status(413).send({ code: "too_big", message: "That file is bigger than the limit (10 MB for XML).", details: {} });
     if (err.statusCode && err.statusCode < 500)
       return reply.status(err.statusCode).send({ code: "bad_request", message: "That request could not be understood.", details: {} });
     app.log.error({ err: { message: err.message, name: err.name } }, "unhandled error");
@@ -107,6 +111,7 @@ export async function buildApp() {
   await app.register(async (s) => editionRoutes(s.withTypeProvider<ZodTypeProvider>()));
   await app.register(async (s) => exportRoutes(s.withTypeProvider<ZodTypeProvider>(), driver));
   await app.register(async (s) => epaperRoutes(s.withTypeProvider<ZodTypeProvider>(), driver));
+  await app.register(async (s) => importRoutes(s.withTypeProvider<ZodTypeProvider>(), driver));
   await app.register(async (s) => publicRoutes(s.withTypeProvider<ZodTypeProvider>(), driver));
   await app.register(async (s) => eventRoutes(s.withTypeProvider<ZodTypeProvider>()));
 

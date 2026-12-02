@@ -4,6 +4,7 @@ import { audit, requireRole, WRITE_ROLES } from "../auth.js";
 import { ApiError, notFound } from "../errors.js";
 import type { FileDriver } from "../files/index.js";
 import { enqueue } from "../lib/enqueue.js";
+import { editionFrozen, frozenError } from "../lib/frozen.js";
 import { pressMeta, pressView } from "../lib/press.js";
 import type { App } from "./types.js";
 
@@ -17,9 +18,12 @@ export function exportRoutes(app: App, driver: FileDriver) {
     preHandler: requireRole(...WRITE_ROLES),
   }, async (req, reply) => {
     const p = req.principal!;
-    const ed = await prisma.edition.findFirst({ where: { id: req.params.id, paper_id: p.paper_id } });
+    const ed = await prisma.edition.findFirst({ where: { id: req.params.id, paper_id: p.paper_id, removed_at: null } });
     if (!ed) throw notFound("That edition");
     const { format } = req.body;
+    // A frozen edition can still be downloaded (a print or InDesign file changes nothing in it), but never turned into a new reader copy.
+    if (editionFrozen(ed) && format === "pdf_screen" && req.body.build_epaper) throw frozenError();
+    if (ed.status === "planning") throw new ApiError(409, "still_planning", "The pages are still being planned. Wait until they are all there, then try again.");
     const pages = await prisma.page.count({ where: { edition_id: ed.id, deleted_at: null } });
     if (!pages) throw new ApiError(409, "no_pages", "This edition has no pages yet. Run auto-plan first.");
     if (format === "pdf_press") {

@@ -2,7 +2,8 @@ export const USER_AGENT = "EPaperDesk/0.1";
 
 export type FetchErrorCode =
   | "bad_url" | "robots_blocked" | "robots_unavailable" | "timeout" | "not_found"
-  | "forbidden" | "server_error" | "too_big" | "network" | "wrong_type" | "http_error";
+  | "forbidden" | "server_error" | "too_big" | "network" | "wrong_type" | "http_error"
+  | "blocked_address" | "too_many_redirects";
 
 /** An error whose message a newsroom owner can read. */
 export class FetchError extends Error {

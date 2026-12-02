@@ -6,6 +6,7 @@ import { ApiError, notFound } from "../errors.js";
 import { enqueue } from "../lib/enqueue.js";
 import { templateSet, templateSets } from "../lib/templates.js";
 import { publishEvent } from "../events.js";
+import { assertEditionIdOpen, assertOpen, editionFrozen, editionIdFrozen, frozenError } from "../lib/frozen.js";
 import type { App } from "./types.js";
 
 const Id = z.object({ id: z.string().uuid() });
@@ -39,16 +40,18 @@ async function articlesForEditor(paper_id: string) {
   const rows = await prisma.article.findMany({ where: { paper_id, deleted_at: null }, orderBy: { published_at: "desc" }, take: 300 });
   const assets = await prisma.asset.findMany({ where: { paper_id, status: "ready" }, select: { asset_id: true } });
   const ready = new Set(assets.map((a) => a.asset_id));
+  // an imported story shows only the pictures we hold: the same ones the PDF will have
+  const imported = new Set((await prisma.source.findMany({ where: { paper_id, origin: "import" } })).map((s) => s.id));
   return rows.map((r) => {
     const a = r.data as any;
-    return { ...a, images: (a.images ?? []).map((im: any) => (ready.has(im.asset_id) ? { ...im, src: `/v1/assets/${im.asset_id}/file` } : im)) };
+    return { ...a, images: (a.images ?? []).filter((im: any) => !imported.has(r.source_id) || ready.has(im.asset_id)).map((im: any) => (ready.has(im.asset_id) ? { ...im, src: `/v1/assets/${im.asset_id}/file` } : im)) };
   });
 }
 
 export function editionRoutes(app: App) {
   app.get("/v1/editions", { schema: { tags: ["editions"] }, preHandler: requireRole() }, async (req) => {
-    const rows = await prisma.edition.findMany({ where: { paper_id: req.principal!.paper_id }, orderBy: [{ date: "desc" }, { created_at: "desc" }], take: 100 });
-    return { items: rows.map((e) => ({ id: e.id, name: e.name, date: day(e.date), status: e.status, rev: e.rev })) };
+    const rows = await prisma.edition.findMany({ where: { paper_id: req.principal!.paper_id, removed_at: null }, orderBy: [{ date: "desc" }, { created_at: "desc" }], take: 100 });
+    return { items: rows.map((e) => ({ id: e.id, name: e.name, date: day(e.date), status: e.status, rev: e.rev, origin: e.origin ?? null, frozen: editionFrozen(e) })) };
   });
 
   app.post("/v1/editions", {
@@ -72,20 +75,25 @@ export function editionRoutes(app: App) {
     preHandler: requireRole(...WRITE_ROLES),
   }, async (req, reply) => {
     const p = req.principal!;
-    const ed = await prisma.edition.findFirst({ where: { id: req.params.id, paper_id: p.paper_id } });
+    const ed = await prisma.edition.findFirst({ where: { id: req.params.id, paper_id: p.paper_id, removed_at: null } });
     if (!ed) throw notFound("That edition");
+    assertOpen(ed);
+    // an imported edition is planned again from its own imported stories, never from everything the paper has
+    const meta = ed.origin === "import" ? (ed.import_meta as { article_ids?: string[]; pages?: number } | null) : null;
+    const plan = { ...(meta ? { article_ids: meta.article_ids, ...(meta.pages ? { pages: meta.pages } : {}) } : {}), ...req.body };
     await prisma.edition.update({ where: { id: ed.id }, data: { status: "planning" } });
-    const j = await enqueue("edition.autoplan", p.paper_id, { edition_id: ed.id, ...req.body, requested_by: p.user_id }, `autoplan:${ed.id}:${Date.now()}`);
+    const j = await enqueue("edition.autoplan", p.paper_id, { edition_id: ed.id, ...plan, requested_by: p.user_id }, `autoplan:${ed.id}:${Date.now()}`);
     await audit(p.paper_id, p.user_id, "autoplan", "edition", ed.id, null, req.body);
     return reply.status(202).send({ job_id: j.id, queue: j.queue });
   });
 
   app.get("/v1/editions/:id", { schema: { tags: ["editions"], params: Id }, preHandler: requireRole() }, async (req) => {
     const p = req.principal!;
-    const ed = await prisma.edition.findFirst({ where: { id: req.params.id, paper_id: p.paper_id } });
+    const ed = await prisma.edition.findFirst({ where: { id: req.params.id, paper_id: p.paper_id, removed_at: null } });
     if (!ed) throw notFound("That edition");
     const pages = await prisma.page.findMany({ where: { edition_id: ed.id, deleted_at: null }, orderBy: { no: "asc" } });
     return {
+      origin: ed.origin ?? null, frozen: editionFrozen(ed),
       id: ed.id, name: ed.name || `Edition ${day(ed.date)}`, date: day(ed.date), status: ed.status, rev: ed.rev, template_set: ed.template_set,
       pages: await Promise.all(pages.map(pageView)),
       templates: templateSet(ed.template_set) ?? [],
@@ -116,6 +124,7 @@ export function editionRoutes(app: App) {
   }, async (req) => {
     const p = req.principal!;
     const page = await loadPage(req.params.id, p.paper_id);
+    await assertEditionIdOpen(page.edition_id);
     const parsed = PageDocSchema.safeParse(req.body.doc);
     if (!parsed.success) throw new ApiError(400, "bad_page", "That page could not be saved: it is not a valid page.", { problems: parsed.error.issues.slice(0, 10).map((i) => ({ where: i.path.join("."), problem: i.message })) });
     const other = heldByOther(await lockOf(page), p.user_id);
@@ -142,6 +151,7 @@ export function editionRoutes(app: App) {
   app.post("/v1/pages/:id/fit", { schema: { tags: ["pages"], params: Id }, preHandler: requireRole() }, async (req) => {
     const p = req.principal!;
     const page = await loadPage(req.params.id, p.paper_id);
+    await assertEditionIdOpen(page.edition_id);
     // the fit runs in the worker's Chromium; wait for it so the editor gets one answer
     await enqueue("page.fit", p.paper_id, { page_id: page.id, rev: page.rev }, `fit:${page.id}:${page.rev}:${Date.now()}`);
     const t0 = Date.now();
@@ -156,6 +166,7 @@ export function editionRoutes(app: App) {
   app.post("/v1/pages/:id/approve", { schema: { tags: ["pages"], params: Id, body: z.object({ approved: z.boolean().default(true) }).default({}) }, preHandler: requireRole(...WRITE_ROLES) }, async (req) => {
     const p = req.principal!;
     const page = await loadPage(req.params.id, p.paper_id);
+    await assertEditionIdOpen(page.edition_id);
     const other = heldByOther(await lockOf(page), p.user_id);
     if (other) throw lockedErr(other);
     const approved = req.body.approved;
@@ -181,6 +192,7 @@ export function editionRoutes(app: App) {
   app.post("/v1/pages/:id/restore", { schema: { tags: ["pages"], params: Id, body: z.object({ rev: z.number().int() }) }, preHandler: requireRole(...WRITE_ROLES) }, async (req) => {
     const p = req.principal!;
     const page = await loadPage(req.params.id, p.paper_id);
+    await assertEditionIdOpen(page.edition_id);
     const other = heldByOther(await lockOf(page), p.user_id);
     if (other) throw lockedErr(other);
     if (page.status === "approved") throw new ApiError(423, "approved", "This page is approved and locked. Reopen it to edit.");
@@ -202,6 +214,7 @@ export function editionRoutes(app: App) {
   app.delete("/v1/pages/:id", { schema: { tags: ["pages"], params: Id }, preHandler: requireRole(...WRITE_ROLES) }, async (req) => {
     const p = req.principal!;
     const page = await loadPage(req.params.id, p.paper_id);
+    await assertEditionIdOpen(page.edition_id);
     const other = heldByOther(await lockOf(page), p.user_id);
     if (other) throw lockedErr(other);
     if (page.status === "approved") throw new ApiError(423, "approved", "This page is approved and locked. Reopen it before you delete it.");
@@ -260,6 +273,8 @@ export function editionRoutes(app: App) {
   app.post("/v1/pages/:id/lock", { schema: { tags: ["pages"], params: Id }, preHandler: requireRole(...WRITE_ROLES) }, async (req) => {
     const p = req.principal!;
     const page = await loadPage(req.params.id, p.paper_id);
+    // nobody takes the pen on a frozen edition: the editor shows it read-only
+    if (await editionIdFrozen(page.edition_id)) throw frozenError(423);
     const other = heldByOther(await lockOf(page), p.user_id);
     if (other) throw lockedErr(other);
     const expires = new Date(Date.now() + LOCK_MS);
