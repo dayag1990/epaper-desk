@@ -5,3 +5,4 @@ export * from "./press/press.js";
 export * from "./press/profile.js";
 export { gsBin } from "./press/gs.js";
 export { openProblems, preflightPage, RULES, type PagePreflight, type RuleResult } from "./press/preflight.js";
+export { visualDiff, wordPositions, samePlaces } from "./press/compare.js";

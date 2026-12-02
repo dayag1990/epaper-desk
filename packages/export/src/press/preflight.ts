@@ -74,7 +74,8 @@ export async function openProblems(file: string): Promise<string[]> {
   const note = (who: string, text: string) => { for (const l of text.split("\n")) if (l.trim()) out.push(`${who}: ${l.trim()}`); };
   const g = await gs(["-sDEVICE=nullpage", file]);
   if (g.code !== 0) out.push(`Ghostscript stopped with code ${g.code}`);
-  note("Ghostscript", `${g.stdout}\n${g.stderr}`.split("\n").filter((l) => /error|warning|\*\*\*\*/i.test(l)).join("\n"));
+  // "map file cidfmap was not found" is about this machine's substitute fonts (our files embed every font), not about the file
+  note("Ghostscript", `${g.stdout}\n${g.stderr}`.split("\n").filter((l) => /error|warning|\*\*\*\*/i.test(l) && !/map file cidfmap was not found/i.test(l)).join("\n"));
   const tmp = await mkdtemp(join(tmpdir(), "pf-open-"));
   try {
     for (const [cmd, args] of [["pdfinfo", [file]], ["pdffonts", [file]], ["pdftoppm", ["-r", "20", "-png", file, join(tmp, "p")]]] as const) {

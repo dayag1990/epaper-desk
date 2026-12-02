@@ -79,8 +79,12 @@ function colourFrom(space: string, v: number[]): Colour {
 
 function fontInfo(doc: PDFDocument, font: PDFDict): FontInfo {
   const type = nameOf(font.get(N("Subtype"))) ?? "?";
-  const name = nameOf(lookup(doc, font.get(N("BaseFont")))) ?? nameOf(lookup(doc, font.get(N("Name")))) ?? (type === "Type3" ? "Type 3 (drawn glyphs)" : "?");
-  if (type === "Type3") return { name, type, embedded: true, subset: true };
+  if (type === "Type3") {
+    // glyphs are drawn inside the file itself, so it is embedded, and only the glyphs used are there
+    const own = dictOf(doc, font.get(N("FontDescriptor")));
+    return { name: nameOf(own && lookup(doc, own.get(N("FontName")))) ?? "Type 3 font", type, embedded: true, subset: true };
+  }
+  const name = nameOf(lookup(doc, font.get(N("BaseFont")))) ?? "?";
   const desc = type === "Type0" ? lookup(doc, font.get(N("DescendantFonts"))) : undefined;
   const real = desc instanceof PDFArray ? dictOf(doc, desc.get(0))! : font;
   const fd = dictOf(doc, real.get(N("FontDescriptor")));
