@@ -1,0 +1,98 @@
+/* Forme look for the screens that already existed (admin, editor chrome). Only when the switch is on (html.forme).
+   It re-points the old tokens at the Forme tokens and removes the old shapes. The newspaper page canvas is never targeted. */
+html.forme {
+  --press: var(--fm-black); --cream: var(--fm-white); --paper: var(--fm-white); --cream-2: var(--fm-workspace);
+  --stage: var(--fm-workspace); --line: var(--fm-hairline); --grey: var(--fm-secondary); --proof: var(--fm-magenta);
+  --proof-hover: var(--fm-magenta); --plate: var(--fm-black); --brass: var(--fm-yellow); --ok: var(--fm-black);
+  --bg: var(--fm-white); --surface: var(--fm-white); --text: var(--fm-black); --text-2: var(--fm-secondary);
+  --link: var(--fm-black); --accent: var(--fm-yellow); --on-accent: var(--fm-black); --focus: var(--fm-black);
+  --radius: 0; --font: var(--fm-font); --font-head: var(--fm-font); --motion: var(--fm-motion);
+}
+html.forme body, html.forme .ep-app { font-family: var(--fm-font); }
+html.forme h1, html.forme .shell h2, html.forme .shell h3, html.forme .shell h4 { font-weight: 800; }
+/* buttons: the one shape; primary black, secondary white with a black border */
+html.forme :is(button, .btn, .ep-btn):not(.fm-btn, .fm-thumb, .fm-rowlink, .link, .rowbtn, .zone, .tab, .hnd, .quiet, .ep-bell > button) {
+  min-height: 44px; border: 1.5px solid var(--fm-black); border-radius: var(--fm-radius); background: var(--fm-white); color: var(--fm-black); font-weight: 600; box-shadow: none; }
+html.forme :is(button.primary, .btn.primary, .btn.y, .ep-btn.primary):not(.fm-btn), html.forme .btn.on:not(.fm-btn) { background: var(--fm-black); color: var(--fm-white); }
+html.forme :is(button.primary, .btn.y, .ep-btn.primary):not(.fm-btn):hover:not(:disabled) { background: var(--fm-secondary); }
+html.forme :is(button.danger, .btn.r, .ep-btn.danger):not(.fm-btn) { background: var(--fm-magenta); color: var(--fm-black); box-shadow: none; }
+html.forme .btn.ai { border-color: var(--fm-black); color: var(--fm-black); }
+html.forme :is(input:not([type=checkbox], [type=radio], [type=range]), select, textarea) { min-height: 44px; border: 1.5px solid var(--fm-black); border-radius: var(--fm-radius); box-shadow: none; }
+html.forme button.link { color: var(--fm-black); }
+/* no rounded cards, no shadows: ruled blocks */
+html.forme :is(.card, .ep-panel) { border: 0; border-top: 1px solid var(--fm-black); border-radius: 0; box-shadow: none; padding-left: 0; padding-right: 0; }
+html.forme button.rowbtn.card { border: 0; border-top: 1px solid var(--fm-hairline); border-radius: 0; background: var(--fm-white); }
+html.forme .rowbtn.sel { box-shadow: none; }
+html.forme button.rowbtn.card.sel { background: var(--fm-cyan); }
+html.forme button.rowbtn.card.sel .muted { color: var(--fm-black); }
+html.forme :is(.dialog, .modal .card, .ep-modal, .ep-menu, .ep-toast) { background: var(--fm-white); border: 1.5px solid var(--fm-black); border-radius: 0; box-shadow: none; padding: 16px; }
+html.forme :is(.flash, .banner) { border: 1px solid var(--fm-black); border-radius: 0; background: var(--fm-white); }
+html.forme :is(.flash.bad, .banner.warn) { background: var(--fm-yellow); }
+html.forme .flash.bad { background: var(--fm-magenta); border-color: var(--fm-magenta); }
+html.forme :is(.pill, .ep-badge, .ep-count) { border-radius: 0; }
+html.forme .ep-count { color: var(--fm-black); background: var(--fm-yellow); }
+html.forme :is(.light, .light.red) { border-radius: 0; }
+html.forme .light.red { background: var(--fm-magenta); }
+html.forme .conf.weak { text-decoration: underline; }
+html.forme .health.error { border-left: 0; background: var(--fm-magenta); padding: 0 .4rem; }
+html.forme :is(progress) { accent-color: var(--fm-black); }
+html.forme .scrim, html.forme .modal { background: color-mix(in srgb, var(--fm-black) 60%, transparent); }
+/* the black top bar */
+html.forme .ep-top.fm-top { background: var(--fm-black); color: var(--fm-white); border: 0; padding: 4px 12px; }
+html.forme .fm-top :is(.ep-user, .ep-user b, .ep-slot, [data-testid="paper-name"], .title, .ep-bell > button, button.ep-btn.quiet) { color: var(--fm-white); }
+html.forme .fm-top button.ep-btn.quiet, html.forme .fm-top .ep-bell > button { min-height: 44px; border: 0; background: transparent; }
+html.forme .fm-top .ep-menu, html.forme .fm-top .ep-menu * { color: var(--fm-black); }
+html.forme .fm-top .ep-menu button.ep-btn.quiet { color: var(--fm-black); }
+html.forme .fm-top .ep-badge { background: transparent; border-color: var(--fm-white); color: var(--fm-white); font-size: .8rem; }
+html.forme .fm-top :focus-visible { outline-color: var(--fm-cyan); }
+/* admin */
+html.forme .shell { max-width: 72rem; }
+html.forme .shell.wide { max-width: none; padding: 0; }
+html.forme .head { border-bottom: 1px solid var(--fm-black); }
+html.forme .login { max-width: 22rem; padding: 0 1rem; border: 0; }
+html.forme .login details { margin: .4rem 0; }
+html.forme .login summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; text-decoration: underline; }
+html.forme .login > button { width: 100%; }
+html.forme .pages .page { border: 0; border-bottom: 1px solid var(--fm-hairline); border-radius: 0; }
+html.forme .sheet { border: 1px solid var(--fm-black); }
+html.forme .sheet button.zone { border: 2px solid transparent; border-radius: 0; background: transparent; }
+html.forme .sheet button.zone:hover:not(:disabled), html.forme .sheet button.zone:focus-visible { border-color: var(--fm-cyan); }
+/* tables and wide lists scroll inside their own box */
+html.forme table { max-width: 100%; }
+/* editor chrome (never the page itself) */
+html.forme .app > .top, html.forme .bar2 { background: var(--fm-white); border-bottom: 1px solid var(--fm-hairline); }
+html.forme .title { font-weight: 800; }
+html.forme .tab { min-height: 44px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: transparent; color: var(--fm-black); }
+html.forme .tab.on { border-bottom-color: var(--fm-cyan); }
+html.forme .tab.over, html.forme .tab.over.on { box-shadow: none; background: var(--fm-magenta); }
+html.forme .meter { border: 1px solid var(--fm-black); border-radius: 0; background: var(--fm-white); }
+html.forme .meter.low { background: var(--fm-yellow); }
+html.forme .meter.over { background: var(--fm-magenta); border-color: var(--fm-magenta); }
+html.forme .fillbar, html.forme .fillbar i { border-radius: 0; }
+html.forme .meter.over .fillbar i { background: var(--fm-black); }
+html.forme :is(.save.offline, .save.error) { border-bottom: 0; background: var(--fm-magenta); padding: 0 .3rem; }
+html.forme .save.unsaved { border-bottom: 0; background: var(--fm-yellow); padding: 0 .3rem; }
+html.forme .err { border-left: 0; background: var(--fm-magenta); padding: 0 .4rem; }
+html.forme .pv { box-shadow: none; outline: 1px solid var(--fm-black); }
+html.forme .pv .story:focus-visible { outline-color: var(--fm-cyan); }
+html.forme .selframe { outline: 3px solid var(--fm-cyan); box-shadow: none; }
+html.forme .hnd { border-color: var(--fm-cyan); border-radius: 0; }
+html.forme :is(.hnd-n, .hnd-s) { background: var(--fm-cyan); }
+html.forme .readout { background: var(--fm-cyan); color: var(--fm-black); border-radius: 0; font-family: var(--fm-font); }
+html.forme .gcol { background: color-mix(in srgb, var(--fm-cyan) 14%, transparent); outline: 1px dashed var(--fm-cyan); }
+html.forme :is(.dropmark, .dragghost, .ghost) { border-color: var(--fm-cyan); background: color-mix(in srgb, var(--fm-cyan) 18%, transparent); border-radius: 0; }
+html.forme .ghost span { background: var(--fm-cyan); color: var(--fm-black); border-radius: 0; font-family: var(--fm-font); }
+html.forme .tool { border-top: 1px solid var(--fm-black); }
+html.forme .tool .grp > span { color: var(--fm-secondary); }
+html.forme .panel { border-left: 1px solid var(--fm-black); }
+html.forme .focal .dot { border: 3px solid var(--fm-white); outline: 2px solid var(--fm-cyan); box-shadow: none; }
+html.forme .styleinsp { background: var(--fm-white); color: var(--fm-black); border: 1px solid var(--fm-cyan); border-radius: 0; box-shadow: none; font-family: var(--fm-font); }
+html.forme .styleinsp small { color: var(--fm-secondary); }
+html.forme .toast { border-radius: 0; background: var(--fm-black); color: var(--fm-white); }
+html.forme .larger { padding: 8px 12px; background: var(--fm-yellow); font-weight: 600; }
+/* the flatplan screen runs edge to edge; text blocks keep a gutter */
+html.forme .fm-pad { padding-left: 12px; padding-right: 12px; }
+html.forme .fm-edition h3 { margin: .4em 0; font-size: 1rem; }
+html.forme .fm-panel .row { margin-top: 8px; }
+html.forme .fm-panel h4 { margin: 12px 0 4px; font-size: .95rem; font-weight: 600; }
+html.forme .fm-edition .fm-toolbar select { max-width: 14rem; }

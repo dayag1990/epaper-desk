@@ -11,9 +11,11 @@
     "./react": { "types": "./dist/react.d.ts", "import": "./dist/react.js" },
     "./theme.css": "./theme.css",
     "./forme.css": "./forme.css",
+    "./forme-chrome.css": "./forme-chrome.css",
+    "./forme": { "types": "./dist/forme.d.ts", "import": "./dist/forme.js" },
     "./package.json": "./package.json"
   },
-  "files": ["dist", "theme.css", "forme.css", "fonts"],
+  "files": ["dist", "theme.css", "forme.css", "forme-chrome.css", "fonts"],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "vitest run",

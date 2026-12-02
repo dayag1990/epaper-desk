@@ -79,6 +79,7 @@ export async function exportRun(e: Envelope, job: JobCtx) {
           pass: r.pass, profile: profile.name, standard: profile.standard,
           max_ink_pct: inks.length ? Math.max(...inks) : null, min_ppi: ppis.length ? Math.min(...ppis) : null,
           zip_key: zip.key, zip_name: r.zip.name, report_key: report.key, report_name: r.report.name, failed,
+          pages: r.preflight.pages.map((p) => ({ page: p.page, max_ink_pct: p.max_ink_pct, min_ppi: p.min_ppi, rules: p.rules.map((x) => ({ id: x.id, pass: x.pass, detail: x.detail.slice(0, 200) })) })),
         },
       });
       await save("done", { file_key: file.key, file_name: r.edition.name, finished_at: new Date() });

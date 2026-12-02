@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { FORME } from "./ui-switch";
 import type { PageDoc } from "@epaper/core";
 import type { Article } from "@epaper/core";
 import { domReady, renderPage, type Template } from "./layout";
@@ -213,7 +214,7 @@ export function PageView(p: PageViewProps) {
       const hadFocus = refocus.current || !!(document.activeElement && h.contains(document.activeElement));
       refocus.current = false;
       const r = renderPage(p.doc, p.template, p.articles, { editable: p.editable, fontBase: fontBase() });
-      h.innerHTML = `<style>${r.css}\n.story.sel{outline:4px solid #1a73e8;outline-offset:4px}[contenteditable]:focus{outline:none}</style>${r.html}`;
+      h.innerHTML = `<style>${r.css}\n.story.sel{outline:4px solid ${FORME ? "var(--fm-cyan)" : "#1a73e8"};outline-offset:4px}[contenteditable]:focus{outline:none}</style>${r.html}`; // design-check: page (selection ring on the newspaper page)
       // Nothing is editable until a double click / Enter; the renderer's editing aids are parked in data-ce.
       h.querySelectorAll("[contenteditable]").forEach((e) => { e.removeAttribute("contenteditable"); e.setAttribute("data-ce", "1"); });
       editScope.current = null;

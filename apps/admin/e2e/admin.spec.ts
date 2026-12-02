@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+// the old look says "Auto-plan"; the Forme look (templates/ui.json) calls the same action "Run edition"
+const PLAN = /Auto-plan|Run edition/;
 const MOCK = "http://127.0.0.1:8171";
 const ADMIN = "/admin/";
 
@@ -64,8 +66,8 @@ test("create an edition, auto-plan, approve, export, publish, roll back", async 
   await login(page, "owner");
   await page.getByRole("button", { name: "Create edition" }).click();
   const detail = page.getByTestId("edition-detail");
-  await expect(detail.getByTestId("next-step")).toContainText("Auto-plan");
-  await detail.getByRole("button", { name: "Auto-plan" }).click();
+  await expect(detail.getByTestId("next-step")).toContainText(PLAN);
+  await detail.getByRole("button", { name: PLAN }).click();
   await expect(detail.getByTestId("page")).toHaveCount(4, { timeout: 15_000 });
   await expect(detail.getByTestId("page").nth(0)).toContainText("92% full");
   await expect(detail.getByTestId("page").nth(2)).toContainText("too much text");
@@ -191,7 +193,9 @@ test("top bar: links to the other apps; the ops desk link and the alert bell are
   await page.addInitScript(() => { (window as any).__EPAPER_LINKS__ = { ops: "http://127.0.0.1:8171/", editor: "http://127.0.0.1:8170/__editor__" }; });
   await login(page, "owner");
   const bar = page.getByTestId("topbar");
-  await expect(bar.getByRole("link", { name: "Admin", exact: true })).toHaveAttribute("aria-current", "page");
+  // the current place is marked: "Admin" in the old look, the "Editions" section in the Forme top bar
+  const forme = await page.locator("html.forme").count();
+  await expect(bar.getByRole("link", { name: forme ? "Editions" : "Admin", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(bar.getByRole("link", { name: "Editor", exact: true })).toHaveAttribute("href", "http://127.0.0.1:8170/__editor__");
   await expect(bar.getByRole("link", { name: "Reader", exact: true })).toBeVisible();
   await expect(bar.getByRole("link", { name: "Ops desk" })).toBeVisible();

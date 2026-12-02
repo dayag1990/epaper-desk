@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+// the old look says "Auto-plan"; the Forme look (templates/ui.json) calls the same action "Run edition"
+const PLAN = /Auto-plan|Run edition/;
 const MOCK = "http://127.0.0.1:8171";
 const ADMIN = "/admin/";
 
@@ -14,7 +16,7 @@ async function editionWithPages(page: Page, date: string) {
   await page.getByLabel("Date of the edition").fill(date);
   await page.getByRole("button", { name: "Create edition" }).click();
   const detail = page.getByTestId("edition-detail");
-  await detail.getByRole("button", { name: "Auto-plan" }).click();
+  await detail.getByRole("button", { name: PLAN }).click();
   await expect(detail.getByTestId("page").first()).toBeVisible({ timeout: 15_000 });
   return detail;
 }

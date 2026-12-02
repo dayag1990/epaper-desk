@@ -95,7 +95,9 @@ export function epaperRoutes(app: App, driver: FileDriver) {
     await loadEd(pg.ep_edition_id, req.principal!.paper_id);
     const key = (pg.img_keys as Record<string, string>)[String(req.params.w)];
     if (!key) throw notFound("That image size");
-    return reply.header("content-type", key.endsWith(".webp") ? "image/webp" : "image/jpeg").header("cache-control", "private, no-store").send(await driver.get(key));
+    // the small flatplan picture is kept by the signed-in browser: a page row is one page version and its files are written once
+    const cache = req.params.w === 400 ? "private, max-age=604800, immutable" : "private, no-store";
+    return reply.header("content-type", key.endsWith(".webp") ? "image/webp" : "image/jpeg").header("cache-control", cache).send(await driver.get(key));
   });
 
   app.put("/v1/epaper/editions/:id/pages/:no", {

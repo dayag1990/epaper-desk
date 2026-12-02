@@ -1,5 +1,5 @@
 import type { Article } from "@epaper/core";
-import type { ImportAdded, ImportInfo, Preview, ArticleRow, AuditRow, DeliveryRow, EditionRow, HookRow, KeyRow, Me, Member, Overview, PaperView, Proposal, Role, SourceRow, TestResult } from "./types";
+import type { FlatPlan, ImportAdded, ImportInfo, Preview, ArticleRow, AuditRow, DeliveryRow, EditionRow, HookRow, KeyRow, Me, Member, Overview, PaperView, Proposal, Role, SourceRow, TestResult } from "./types";
 import { ApiError } from "./lib/words";
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
@@ -62,6 +62,9 @@ export class Api {
   editions = () => this.req<{ items: EditionRow[] }>("GET", "/v1/editions");
   createEdition = (date: string, name = "", template_set = "broadsheet-en") => this.req<{ id: string; existed: boolean }>("POST", "/v1/editions", { date, name, template_set });
   overview = (id: string) => this.req<Overview>("GET", `/v1/admin/editions/${id}/overview`);
+  flatplan = (id: string) => this.req<FlatPlan>("GET", `/v1/admin/editions/${id}/flatplan`);
+  page = (id: string) => this.req<{ doc: unknown; rev: number }>("GET", `/v1/pages/${id}`);
+  savePage = (id: string, doc: unknown, rev: number) => this.req<{ rev: number }>("PUT", `/v1/pages/${id}`, { doc, rev });
   autoplan = (id: string) => this.req<{ job_id: string }>("POST", `/v1/editions/${id}/autoplan`, {});
   approveAll = (id: string) => this.req<{ approved: number; skipped: number }>("POST", `/v1/admin/editions/${id}/approve-all`);
   exportEdition = (id: string, format: "pdf_screen" | "cxml" | "idml" | "pdf_press", o: { build_epaper?: boolean } = {}) => this.req<{ id: string }>("POST", `/v1/editions/${id}/exports`, { format, ...o });
