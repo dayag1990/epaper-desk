@@ -126,7 +126,7 @@ async function main() {
     if (req.url === "/readyz") { const r = await check(); return send(r.ok ? 200 : 503, r); }
     send(404, { code: "not_found", message: "There is nothing at this address.", details: {} });
   });
-  server.listen(3001, "0.0.0.0");
+  server.listen(Number(process.env.WORKER_HEALTH_PORT ?? 3001), process.env.WORKER_HEALTH_HOST ?? "0.0.0.0");
   for (const sig of ["SIGTERM", "SIGINT"] as const)
     process.on(sig, async () => { server.close(); await boss.stop({ graceful: true, timeout: 10000 }); await renderPool.close(); process.exit(0); });
   console.log("worker ready");

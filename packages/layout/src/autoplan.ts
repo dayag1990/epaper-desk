@@ -156,7 +156,7 @@ function toItem(a: Article, pageNo: number, n: number, t: Template, used: Set<st
   if (a.summary_only && rank > 0 && kind === "story") item.block = "brief";
   if (img) item.image = { asset_id: img.asset_id, ratio: chosen?.ratio ?? defaultRatio(kind, span), cutout: false, focal: [0.5, 0.4] };
   // the lead of a ruled page opens with a drop cap where the script allows it
-  if (rank === 0 && kind === "story" && isRuled(t) && dropcapAllowed(a.body[0]?.text ?? "", t)) item.dropcap = true;
+  if (rank === 0 && kind === "story" && !a.summary_only && isRuled(t) && dropcapAllowed(a.body[0]?.text ?? "", t)) item.dropcap = true;
   return item;
 }
 

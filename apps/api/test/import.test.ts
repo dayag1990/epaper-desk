@@ -222,6 +222,10 @@ describe("run edition", () => {
     expect(pick.left.find((x) => x.id === "a1")!.reason).toBe("too long for a page");
     expect(pick.chosen.length + pick.left.length).toBe(31);
     expect(chooseStories([c(1, 40), c(2, 40)]).pages).toBe(1);
+    // long stories do not crowd out every summary
+    const mixed = chooseStories([...Array.from({ length: 15 }, (_, i) => c(i, 800)), ...Array.from({ length: 20 }, (_, i) => ({ ...c(100 + i, 40), priority: 40, brief: true }))]);
+    expect(mixed.chosen.filter((x) => "brief" in x).length).toBeGreaterThanOrEqual(8);
+    expect(mixed.chosen.filter((x) => !("brief" in x)).length).toBeGreaterThanOrEqual(3);
   });
 });
 

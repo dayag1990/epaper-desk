@@ -42,7 +42,7 @@ export async function exportRun(e: Envelope, job: JobCtx) {
       const sf = await storeFile(e.paper_id, "snapshot", "json", Buffer.from(JSON.stringify(snap)));
       log.push(logLine(`PDF written: ${pages.length} pages, ${r.w_mm}x${r.h_mm} mm, ${pdf.size} bytes, ${r.elapsed_ms} ms`));
       await save("done", { file_key: pdf.key, snapshot_key: sf.key, file_name: r.edition.name, finished_at: new Date() });
-      if (e.payload.build_epaper !== false && !editionFrozen(ed)) {
+      if (e.payload.build_epaper !== false && !editionFrozen(ed) && !ed.removed_at) {
         let ep = await prisma.epEdition.findFirst({ where: { paper_id: e.paper_id, export_id: ex.id } });
         if (!ep) ep = await prisma.epEdition.create({ data: { paper_id: e.paper_id, date: ed.date, source: "export", export_id: ex.id, edition_id: ed.id, pdf_key: pdf.key, pdf_hash: pdf.hash, status: "building" } });
         await enqueue("epaper.build", e.paper_id, { ep_edition_id: ep.id }, `build:${ep.id}`);

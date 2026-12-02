@@ -9,4 +9,4 @@ for (const sig of ["SIGTERM", "SIGINT"] as const)
     await stopBoss();
     process.exit(0);
   });
-await app.listen({ host: "0.0.0.0", port: config.port });
+await app.listen({ host: process.env.API_HOST ?? "0.0.0.0", port: config.port });

@@ -198,7 +198,7 @@ export function importRoutes(app: App, driver: FileDriver, deps: ImportDeps = {}
 
     // a ContentXML file already says which story goes on which page; feed stories are chosen to fill a few pages
     const fixed = sources.every((s) => s.kind === "cxml");
-    const pick = fixed ? null : chooseStories(arts.map((a) => ({ id: a.id, headline: a.headline, words: wordCount(a), images: a.images.length, priority: a.priority, published_at: a.published_at })), req.body.pages);
+    const pick = fixed ? null : chooseStories(arts.map((a) => ({ id: a.id, headline: a.headline, words: wordCount(a), images: a.images.length, priority: a.priority, published_at: a.published_at, brief: !!a.summary_only })), req.body.pages);
     const article_ids = pick ? pick.chosen.map((c) => c.id) : arts.map((a) => a.id);
     const pages = pick?.pages ?? req.body.pages;
 
