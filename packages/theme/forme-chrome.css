@@ -17,6 +17,7 @@ html.forme :is(button.primary, .btn.primary, .btn.y, .ep-btn.primary):not(.fm-bt
 html.forme :is(button.primary, .btn.y, .ep-btn.primary):not(.fm-btn):hover:not(:disabled) { background: var(--fm-secondary); }
 /* a destructive button is an ordinary one (ink is for status only); in the confirm box it is the main one */
 html.forme :is(button.danger, .btn.r, .ep-btn.danger):not(.fm-btn) { box-shadow: none; }
+html.forme .fm-btn.danger { box-shadow: none; }
 html.forme .dialog button.danger { background: var(--fm-black); color: var(--fm-white); }
 html.forme .btn.ai { border-color: var(--fm-black); color: var(--fm-black); }
 html.forme :is(input:not([type=checkbox], [type=radio], [type=range]), select, textarea) { min-height: 44px; border: 1.5px solid var(--fm-black); border-radius: var(--fm-radius); box-shadow: none; }
