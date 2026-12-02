@@ -62,6 +62,7 @@ export function contentRoutes(app: App, driver: FileDriver) {
     const p = req.principal!;
     const src = await prisma.source.findFirst({ where: { id: req.params.id, paper_id: p.paper_id, deleted_at: null } });
     if (!src) throw notFound("That source");
+    if (src.origin === "import") throw new ApiError(409, "imported_source", "This feed was imported. Press Sync on it to try it; it is only fetched through the safety checks.");
     const adapter = adapterFor(src.kind);
     if (!adapter) throw new ApiError(400, "unknown_kind", `We do not know a source kind called "${src.kind}".`);
     try {

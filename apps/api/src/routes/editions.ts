@@ -40,9 +40,11 @@ async function articlesForEditor(paper_id: string) {
   const rows = await prisma.article.findMany({ where: { paper_id, deleted_at: null }, orderBy: { published_at: "desc" }, take: 300 });
   const assets = await prisma.asset.findMany({ where: { paper_id, status: "ready" }, select: { asset_id: true } });
   const ready = new Set(assets.map((a) => a.asset_id));
+  // an imported story shows only the pictures we hold: the same ones the PDF will have
+  const imported = new Set((await prisma.source.findMany({ where: { paper_id, origin: "import" } })).map((s) => s.id));
   return rows.map((r) => {
     const a = r.data as any;
-    return { ...a, images: (a.images ?? []).map((im: any) => (ready.has(im.asset_id) ? { ...im, src: `/v1/assets/${im.asset_id}/file` } : im)) };
+    return { ...a, images: (a.images ?? []).filter((im: any) => !imported.has(r.source_id) || ready.has(im.asset_id)).map((im: any) => (ready.has(im.asset_id) ? { ...im, src: `/v1/assets/${im.asset_id}/file` } : im)) };
   });
 }
 

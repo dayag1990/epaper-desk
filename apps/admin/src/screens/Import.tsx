@@ -9,7 +9,7 @@ import { FlashBar, useAction, useConfirm, useLoad } from "../ui";
 const LANG: Record<string, string> = { en: "English", pa: "Punjabi", ta: "Tamil", hi: "Hindi" };
 
 export const addedWords = (r: ImportAdded) =>
-  `Added "${r.name}": ${r.found} stor${r.found === 1 ? "y" : "ies"} found${r.summaries_only ? `, ${r.summaries_only === r.found ? "all" : r.summaries_only} with only a short summary (they will be set as briefs)` : ""}${r.rejected ? `, ${r.rejected} could not be read (${r.first_problem})` : ""}. Press "Sync" to fetch them.`;
+  `Added "${r.name}": ${r.found} stor${r.found === 1 ? "y" : "ies"} found${r.summaries_only ? `, ${r.summaries_only === r.found ? "all" : r.summaries_only} with only a short summary (they will be set as briefs)` : ""}${r.rejected ? `, ${r.rejected} could not be read (${r.first_problem})` : ""}. Press "Sync now" to fetch them.`;
 
 /** Which sources an edition is made from unless the editor changes the ticks: those with stories, in one language (the first one's). */
 export function defaultPick(sources: ImportSource[]): string[] {
@@ -93,7 +93,7 @@ export function ImportPanel({ api, info, reload }: Pick<ScreenProps, "api"> & { 
             <p className={`health ${s.health.state}`} role="status">{s.health.text}</p>
             {s.stories > 0 && <p className="muted">{s.stories} stor{s.stories === 1 ? "y" : "ies"} in Articles{s.summaries_only ? `, ${s.summaries_only} with a summary only` : ""}.</p>}
             <div className="row wrap">
-              <button disabled={busy || s.health.state === "syncing"} onClick={async () => { await run(() => api.importSync(s.id), (r) => `Fetching started (${r.syncs_used} of ${r.syncs_per_hour} this hour).`); reload(); }}>{s.health.state === "syncing" ? "Fetching…" : "Sync"}</button>
+              <button disabled={busy} onClick={async () => { await run(() => api.importSync(s.id), (r) => `Fetching started (${r.syncs_used} of ${r.syncs_per_hour} this hour).`); reload(); }}>{s.health.state === "syncing" ? "Fetching…" : "Sync now"}</button>
               <button className="danger" disabled={busy} onClick={async () => { if (await ask(`Remove "${s.name}"? Its stories stay, but nothing new will be fetched.`, "Remove source")) { if (await run(() => api.importRemove(s.id), "Removed.")) reload(); } }}>Remove</button>
             </div>
           </li>
