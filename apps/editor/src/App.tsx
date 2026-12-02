@@ -245,6 +245,7 @@ export function App({ store, api, cfg }: { store: EditorStore; api: Api; cfg: Ed
           {access.reason === "locked" && <>This page is being edited by <b>{access.holder?.name ?? "someone else"}</b>. You can read it. It will open for you when they're done.</>}
           {access.reason === "viewer" && <>You can read this edition but not change or save it. Ask an editor if you need to make a change.</>}
           {access.reason === "approved" && <>This page is approved and locked. Nothing can change until it is re-opened.</>}
+          {access.reason === "frozen" && <>This edition is frozen. You can read it; nothing in it can change.</>}
         </div>
       )}
       {s.save.state === "offline" && <div className="banner warn" role="alert">Can't reach the server. Keep going: every word is kept on this device and saves by itself when it is back.</div>}

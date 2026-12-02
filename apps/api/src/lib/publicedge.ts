@@ -12,3 +12,15 @@ export function publicUrl<T extends string | null | undefined>(req: FastifyReque
   if (!url || typeof origin !== "string" || !origin.startsWith("https://")) return url;
   return url.replace(/^http:\/\/(localhost|127\.0\.0\.1):8102\//, `${origin.replace(/\/$/, "")}/`);
 }
+
+/**
+ * Defence in depth behind the front door's own list (caddy/Caddyfile @serveronly): on a public name these are never changed,
+ * whatever reaches the api. `route` is the matched route pattern, so spelling tricks in the address change nothing.
+ * Editors add feeds and files through /v1/import only, which has its own checks.
+ */
+const SERVER_ONLY = /^\/v1\/(?:(?:sources|jobs|members|webhooks|ingest)(?:\/|$)|admin\/(?:members|keys|webhooks|sources|paper|ai)(?:\/|$))/;
+export function serverOnly(req: FastifyRequest): boolean {
+  if (!publicPapers(req) || ["GET", "HEAD", "OPTIONS"].includes(req.method)) return false;
+  return SERVER_ONLY.test(req.routeOptions?.url ?? req.url.split("?")[0]!);
+}
+export const SERVER_ONLY_BODY = { code: "server_only", message: "This is switched off on the public address. Ask the desk owner to do it.", details: {} };

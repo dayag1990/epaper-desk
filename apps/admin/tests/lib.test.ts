@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { caps, parseScreen, screensFor } from "../src/lib/roles";
-import { ApiError, checkDate, confidenceWords, fillTone, fillWords, isBusy, mappingToRows, nextStep, plainError, printLabels, printUrl, rowsToMapping, tomorrow } from "../src/lib/words";
+import { ApiError, checkDate, confidenceWords, fillTone, fillWords, isBusy, mappingToRows, nextStep, plainError, printLabels, printUrl, publishWarning, rowsToMapping, tomorrow } from "../src/lib/words";
 import { Api } from "../src/api";
 import type { Overview } from "../src/types";
 
@@ -92,6 +92,22 @@ describe("api client", () => {
     await a.articles({ q: "a b", section: "", hidden: "no" });
     expect(seen!.url).toBe("/v1/admin/articles?q=a%20b&hidden=no");
     expect(seen!.init!.credentials).toBe("include");
+  });
+});
+
+describe("imported editions", () => {
+  const o = (x: object) => ({ id: "e", date: "2026-12-03", name: "Import", status: "planned", origin: "import", pages: [{ id: "p", no: 1, fit_pct: 90, status: "draft" }], exports: [], reader: null, ...x }) as never;
+  it("goes straight from pages to PDF to the private preview", () => {
+    expect(nextStep(o({}))).toMatch(/press Make PDF/);
+    expect(nextStep(o({ exports: [{ id: "x", format: "pdf_screen", status: "done", url: "/x" }], reader: { id: "r", status: "ready", version: 1, publish_at: null } }))).toMatch(/private preview.*only if you press Publish/);
+    expect(isBusy(o({ exports: [{ id: "x", format: "pdf_screen", status: "done", url: "/x" }] }))).toBe(true);
+    expect(nextStep(o({ pages: [], plan_error: "no stories" }))).toMatch(/could not be planned: no stories/);
+    expect(nextStep(o({ frozen: true }))).toMatch(/frozen/);
+  });
+  it("warns that publishing takes the place of the demo edition readers see", () => {
+    expect(publishWarning(o({ public_now: { id: "f", date: "2026-12-03", frozen: true } }))).toMatch(/take the place of the 2026-12-03 demo edition/);
+    expect(publishWarning(o({ date: "2026-12-01", public_now: { id: "f", date: "2026-12-03", frozen: true } }))).toMatch(/still be shown the 2026-12-03 demo edition first/);
+    expect(publishWarning(o({ public_now: null }))).toMatch(/public reader/);
   });
 });
 

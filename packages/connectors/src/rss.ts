@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Mapping, RawItem } from "@epaper/core";
 import type { Adapter, ArticleDraft, IngestContext } from "./types.js";
 import { RejectError } from "./types.js";
+import { refuseDtd } from "./xmlguard.js";
 import { PoliteFetcher, type Fetcher } from "./fetcher.js";
 import { applyMapping } from "./expr.js";
 import { completeDraft } from "./ingest.js";
@@ -59,6 +60,9 @@ function pictureText(it: any, contentHtml: string): { caption: string; credit: s
 const clean = (s: string): string => s.replace(/\s+/g, " ").trim();
 
 export function parseFeed(xml: string, baseUrl: string): FeedItem[] {
+  if (/^\s*(<!--[\s\S]*?-->\s*)*<(!doctype\s+html|html[\s>])/i.test(xml.slice(0, 4000).replace(/^\uFEFF/, "")))
+    throw new RejectError("That address is not an RSS or Atom feed: it is an ordinary web page. Look for the site's RSS or feed link.");
+  refuseDtd(xml);
   const p = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "@_", textNodeName: "#text", processEntities: true, trimValues: true, removeNSPrefix: false });
   let doc: any;
   try {

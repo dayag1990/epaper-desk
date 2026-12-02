@@ -62,6 +62,7 @@ export function contentHash(d: ArticleDraft): string {
     url: d.url, lang: d.lang, script: d.script ?? null, section: d.section, tags: d.tags, priority: d.priority,
     kicker: d.kicker ?? null, headline: d.headline, subhead: d.subhead ?? null, byline: d.byline ?? null,
     dateline: d.dateline ?? null, body: d.body,
+    ...(d.summary_only ? { summary_only: true } : {}),
     images: d.images.map((i) => ({ role: i.role, src: i.src, caption: i.caption ?? null, credit: i.credit ?? null })),
     layout_hint: d.layout_hint ?? null,
   });

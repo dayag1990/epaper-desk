@@ -10,3 +10,4 @@ export * from "./contracts/d5-zones.js";
 export * from "./contracts/d6-hooks-and-embed.js";
 export * from "./contracts/d9-health-and-service-list.js";
 export * from "./contracts/d10-ops-desk-api.js";
+export * from "./frozen.js";

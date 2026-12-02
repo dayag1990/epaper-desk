@@ -10,3 +10,6 @@ export * from "./wordpress.js";
 export * from "./html.js";
 export * from "./push.js";
 export * from "./wizard.js";
+export * from "./xmlguard.js";
+export * from "./safefetch.js";
+export * from "./imported.js";

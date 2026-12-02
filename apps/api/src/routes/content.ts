@@ -16,6 +16,7 @@ import { firstFilePart } from "../lib/multipart.js";
 import { storeFile } from "../lib/store.js";
 import { refreshSso } from "../sso.js";
 import type { App } from "./types.js";
+import { assertStoryOpen } from "../lib/frozen.js";
 
 const Id = z.object({ id: z.string().uuid() });
 const ctxFor = (paper_id: string, source_id: string) => ({ paperId: paperRef(paper_id), sourceId: sourceRef(source_id) });
@@ -61,6 +62,7 @@ export function contentRoutes(app: App, driver: FileDriver) {
     const p = req.principal!;
     const src = await prisma.source.findFirst({ where: { id: req.params.id, paper_id: p.paper_id, deleted_at: null } });
     if (!src) throw notFound("That source");
+    if (src.origin === "import") throw new ApiError(409, "imported_source", "This feed was imported. Press Sync on it to try it; it is only fetched through the safety checks.");
     const adapter = adapterFor(src.kind);
     if (!adapter) throw new ApiError(400, "unknown_kind", `We do not know a source kind called "${src.kind}".`);
     try {
@@ -104,6 +106,7 @@ export function contentRoutes(app: App, driver: FileDriver) {
     const p = req.principal!;
     const row = await prisma.article.findFirst({ where: { id: req.params.id, paper_id: p.paper_id, deleted_at: null } });
     if (!row) throw notFound("That article");
+    await assertStoryOpen(p.paper_id, row.id);
     const data = { ...(row.data as any), ...req.body };
     const out = await prisma.article.update({ where: { id: row.id }, data: { ...req.body, data } });
     await audit(p.paper_id, p.user_id, "update", "article", row.id, { priority: row.priority, section: row.section }, req.body);

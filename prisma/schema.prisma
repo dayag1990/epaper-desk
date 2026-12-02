@@ -120,6 +120,7 @@ model Source {
   created_at   DateTime  @default(now())
   updated_at   DateTime  @default(now()) @updatedAt
   deleted_at   DateTime?
+  origin       String? // "import": added by an editor on the public address; fetched through the guard and cleaned
 
   paper Paper @relation(fields: [paper_id], references: [id])
 
@@ -228,6 +229,10 @@ model Edition {
   created_by   String?  @db.Uuid
   created_at   DateTime @default(now())
   updated_at   DateTime @default(now()) @updatedAt
+  origin       String? // "import": made from imported stories
+  import_meta  Json? // which sources and stories an imported edition was made from
+  frozen_at    DateTime? // set = nothing in this edition may change
+  removed_at   DateTime? // set = hidden everywhere (kept); used by scripts/reset-demo.sh
 
   paper Paper  @relation(fields: [paper_id], references: [id])
   pages Page[]
@@ -327,6 +332,7 @@ model EpEdition {
   misses      Json?
   created_at  DateTime  @default(now())
   updated_at  DateTime  @default(now()) @updatedAt
+  frozen_at   DateTime? // set = nothing in this e-paper may change
 
   paper Paper    @relation(fields: [paper_id], references: [id])
   pages EpPage[]
