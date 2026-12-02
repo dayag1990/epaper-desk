@@ -7,6 +7,11 @@ import { IdbDrafts } from "./draft";
 import { EditorStore } from "./store";
 import "@epaper/theme/theme.css";
 import "./style.css";
+import "@epaper/theme/forme.css";
+import "@epaper/theme/forme-chrome.css";
+import { applyLook } from "./ui-switch";
+
+applyLook("Forme · Editor");
 
 const cfg = loadConfig();
 const api = new Api({ base: cfg.apiBase, mockUser: cfg.mockUser });

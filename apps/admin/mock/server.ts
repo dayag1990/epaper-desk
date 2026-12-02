@@ -100,6 +100,8 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   if (!user) return err(res, 401, "not_signed_in", "Please sign in first.");
   const need = (...roles: Role[]) => { if (roles.length && !roles.includes(user.role)) { err(res, 403, "forbidden", user.role === "viewer" ? "Viewers can look but not save. Ask an editor or the owner." : "Your role does not allow this."); return false; } return true; };
   const who = user.name;
+  const pageId = /^\/v1\/pages\/([\w-]+)$/.exec(p)?.[1];
+  if (pageId && (m === "GET" || m === "PUT")) { if (m === "PUT" && !need(...WRITE)) return; return send(res, 200, m === "GET" ? { id: pageId, doc: {}, rev: 1 } : { rev: 2 }); }
   const seg = p.split("/").filter(Boolean); // v1, ...
   const key = `${m} ${p.replace(/\/[0-9a-f-]{8,}(?=\/|$)/g, "/:id").replace(/\/(art_\d+|s\d+|u-\w+|e\d+)(?=\/|$)/g, "/:id")}`;
   const id = seg.find((x, i) => i > 1 && /^([0-9a-f-]{8,}|art_\d+|s\d+|u-\w+|e\d+)$/.test(x))!;
@@ -214,6 +216,17 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       const e = st.editions.find((x) => x.id === id); if (!e) return err(res, 404, "not_found", "That edition was not found.");
       return send(res, 200, { id: e.id, date: e.date, name: e.name, status: e.status, origin: (e as any).origin ?? null, frozen: false, stories: (e as any).origin ? { chosen: 3, left_out: 1 } : null, public_now: { id: "f", date: "2026-12-03", frozen: true }, pages: st.pages.get(e.id), exports: st.exports.get(e.id), reader: st.readers.get(e.id) ?? null });
     }
+    case "GET /v1/admin/editions/:id/flatplan": {
+      const e = st.editions.find((x) => x.id === id); if (!e) return err(res, 404, "not_found", "That edition was not found.");
+      const pages = st.pages.get(e.id) ?? [], built = st.readers.get(e.id);
+      const names = ["Front", "News", "Sport", "Business"];
+      return send(res, 200, { edition_id: e.id, placed: pages.length * 2, tray_total: 1,
+        tray: [{ id: "art_3", headline: "Budget in brief", source: "News example", words: 64 }],
+        pages: pages.map((p, i) => ({ id: p.id, no: p.no, section: names[i % 4], fill_pct: p.fit_pct, status: p.status, rev: 1, overset: (p.fit_pct ?? 0) > 100, overset_pct: Math.max(0, (p.fit_pct ?? 0) - 100),
+          thumb: built ? { url: `/v1/mock-page-image?page=${p.no}`, stale: false } : null,
+          sketch: built ? null : { w: 300, h: 450, frames: [{ role: "masthead", x: 20, y: 14, w: 260, h: 30 }, { role: "head", x: 20, y: 60, w: 170, h: 16 }, { role: "body", x: 20, y: 84, w: 170, h: 190 }, { role: "image", x: 200, y: 60, w: 80, h: 100 }, { role: "head", x: 20, y: 295, w: 260, h: 16 }, { role: "body", x: 20, y: 320, w: 260, h: 110 }] },
+          stories: [{ id: `s${p.no}a`, headline: "Floods hit the coast", cols: 4, depth_mm: 180, over: (p.fit_pct ?? 0) > 100 }, { id: `s${p.no}b`, headline: "Cup final tonight", cols: 2, depth_mm: 95, over: false }] })) });
+    }
     case "POST /v1/admin/editions/:id/approve-all": {
       if (!need(...WRITE)) return;
       const pages = st.pages.get(id) ?? []; const n = pages.filter((x) => x.status !== "approved").length; pages.forEach((x) => (x.status = "approved")); log(who, "approve_all", "edition"); return send(res, 200, { approved: n, skipped: 0 });
@@ -226,7 +239,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
         // the print export reports progress, then offers three files; a paper date ending in -29 "fails" the preflight
         const bad = String(st.editions.find((e) => e.id === id)?.date).endsWith("-29");
         x.press = { pass: false, progress: 56, message: "Checking every page (preflight)", zip_url: null, report_url: null, max_ink_pct: null, min_ppi: null, failed: [], stale: false };
-        setTimeout(() => { x.status = "done"; x.url = `/v1/exports/${x.id}/download`; x.press = { ...x.press, pass: !bad, progress: 100, zip_url: `${x.url}?part=pages`, report_url: `${x.url}?part=report`, max_ink_pct: bad ? 245 : 206.3, min_ppi: 200, failed: bad ? ["Page 1, Total ink within limit: max 245% (limit 220%)"] : [] }; }, 900);
+        setTimeout(() => { x.status = "done"; x.url = `/v1/exports/${x.id}/download`; x.press = { ...x.press, pass: !bad, progress: 100, zip_url: `${x.url}?part=pages`, report_url: `${x.url}?part=report`, max_ink_pct: bad ? 245 : 206.3, min_ppi: 200, failed: bad ? ["Page 1, Total ink within limit: max 245% (limit 220%)"] : [], pages: [1, 2, 3, 4].map((n) => ({ page: n, max_ink_pct: bad && n === 1 ? 245 : 206.3, min_ppi: 200, rules: [["colour", "CMYK only"], ["ink", "within the limit"], ["images", "photos checked"], ["fonts", "all embedded"], ["black", "100% K, overprint"]].map(([id, detail]) => ({ id, pass: !(bad && n === 1 && id === "ink"), detail })) })) }; }, 900);
         return send(res, 202, { id: x.id, status: "queued", job_id: "j3" });
       }
       setTimeout(() => { x.status = "done"; x.url = `/v1/exports/${x.id}/download`; if (b.format === "pdf_screen") sx.readers.set(id, { id, status: "ready", version: 1, publish_at: null }); }, 600);

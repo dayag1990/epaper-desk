@@ -59,7 +59,10 @@ for (const zoom of [1, 0.5, 1.5]) {
     zoomRuns[`z${zoom}`] = run;
     // both families are loaded web fonts, nothing is waiting
     const faces = await page.evaluate(() => { const f: { family: string; status: string }[] = []; document.fonts.forEach((x) => f.push({ family: x.family, status: x.status })); return f; });
-    expect(faces.map((f) => `${f.family}:${f.status}`).sort()).toEqual(["Anek Tamil:loaded", "Noto Serif Tamil:loaded"]);
+    // the Forme look (templates/ui.json) adds its one chrome font to the document; the page's own fonts stay exactly these two
+    const chrome = (await page.locator("html.forme").count()) ? "Libre Franklin" : null;
+    expect(faces.filter((f) => f.status === "loading")).toEqual([]);
+    expect(faces.filter((f) => f.family !== chrome).map((f) => `${f.family}:${f.status}`).sort()).toEqual(["Anek Tamil:loaded", "Noto Serif Tamil:loaded"]);
     // the page really is laid out on the canvas and only scaled: the page box is canvas px wide before the transform
     const geo = await page.evaluate(() => { const p = document.querySelector<HTMLElement>(".page")!; return { w: p.offsetWidth, rect: p.getBoundingClientRect().width, z: getComputedStyle(p).transform }; });
     expect(geo.w).toBe(ed.templates[0]!.canvas_px);

@@ -5,6 +5,8 @@ import { notFound } from "../errors.js";
 import { enqueue } from "../lib/enqueue.js";
 import { assertOpen, editionFrozen, editionIdFrozen } from "../lib/frozen.js";
 import { pressView } from "../lib/press.js";
+import { flatplan } from "../lib/flatplan.js";
+import { currentPages } from "./epaper.js";
 import type { App } from "./types.js";
 
 const Id = z.object({ id: z.string().uuid() });
@@ -38,6 +40,20 @@ export function adminEditionRoutes(app: App) {
       })),
       reader: ep ? { id: ep.id, status: ep.status, version: ep.version, publish_at: ep.publish_at } : null,
     };
+  });
+
+  // the flatplan: each page with its picture, fit and stories, and the stories still waiting (read only)
+  app.get("/v1/admin/editions/:id/flatplan", { schema: { tags: ["admin"], params: Id }, preHandler: requireRole() }, async (req) => {
+    const p = req.principal!;
+    const ed = await prisma.edition.findFirst({ where: { id: req.params.id, paper_id: p.paper_id, removed_at: null } });
+    if (!ed) throw notFound("That edition");
+    const pages = await prisma.page.findMany({ where: { edition_id: ed.id, paper_id: p.paper_id, deleted_at: null }, orderBy: { no: "asc" } });
+    const ep = await prisma.epEdition.findFirst({ where: { edition_id: ed.id, paper_id: p.paper_id, status: { in: ["ready", "published", "scheduled"] } }, orderBy: { created_at: "desc" } });
+    const built = ep ? (await currentPages(ep.id)).filter((x) => (x.img_keys as Record<string, string>)["400"]) : [];
+    const articles = await prisma.article.findMany({ where: { paper_id: p.paper_id, deleted_at: null }, orderBy: { published_at: "desc" }, take: 300, select: { id: true, headline: true, section: true, source_id: true, data: true } });
+    const sources = await prisma.source.findMany({ where: { paper_id: p.paper_id } });
+    const meta = ed.origin === "import" ? (ed.import_meta as { article_ids?: string[] } | null) : null;
+    return { edition_id: ed.id, ...flatplan(pages, articles, new Map(sources.map((s) => [s.id, s.name])), built.map((x) => ({ no: x.no, id: x.id, created_at: x.created_at })), meta?.article_ids) };
   });
 
   // approve every page that is not approved yet; each page keeps its own history entry

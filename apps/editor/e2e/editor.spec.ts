@@ -185,6 +185,12 @@ test("phone width: reads, and the toolbar is reachable", async ({ browser }) => 
   const page = await ctx.newPage();
   await open(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(392);
+  // Forme look (owner, section H): below 1024 px the page is view-only and says so
+  if (await page.locator("html.forme").count()) {
+    await expect(page.getByTestId("larger-screen")).toContainText("open on a larger screen to edit");
+    await expect(page.getByTestId("mode")).toHaveCount(0);
+    return ctx.close();
+  }
   await page.getByTestId("mode").tap();
   await head(page).tap();
   const tb = page.getByTestId("toolbar");

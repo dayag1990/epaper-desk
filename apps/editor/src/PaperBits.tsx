@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { TopBar, useAppLinks } from "@epaper/theme/react";
+import { formeNav } from "@epaper/theme/forme";
+import { FORME } from "./ui-switch";
 import type { Api } from "./api";
 import { ApiError, plainError } from "./errors";
 import type { EditionListItem, Me } from "./types";
@@ -53,7 +55,7 @@ export function EditionPicker({ api }: { api: Api }) {
   const signOut = async () => { try { await api.logout(); } catch { /* the server clears the cookies; nothing to undo here */ } location.assign(links.admin); };
   return (
     <div className="picker ep-app">
-      <TopBar app="editor" links={links} user={me ? { name: me.user.name || me.user.email || "You", email: me.user.email } : null} isOwner={me?.role === "owner"} onSignOut={() => void signOut()}>
+      <TopBar app="editor" forme={FORME ? { nav: formeNav(links, "editor") } : null} links={links} user={me ? { name: me.user.name || me.user.email || "You", email: me.user.email } : null} isOwner={me?.role === "owner"} onSignOut={() => void signOut()}>
         <span className="title" data-testid="picker-paper">{cur ? cur.name : ""}</span>
         <PaperSwitcher me={me} onPick={(s) => void pick(s)} busy={busy} error={swErr} />
       </TopBar>

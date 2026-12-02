@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { TopBar, useAlertFeed, useAppLinks } from "@epaper/theme/react";
+import { formeNav } from "@epaper/theme/forme";
+import { FORME } from "./ui-switch";
+import { Design } from "./screens/Design";
 import type { Api } from "./api";
 import type { Me } from "./types";
 import { ApiError, plainError } from "./lib/words";
@@ -41,27 +44,30 @@ export function App({ api }: { api: Api }) {
   const feed = useAlertFeed(links.ops, owner);
 
   if (me === "loading") return <div className="center">Loading…</div>;
-  if (!me) return <div className="ep-app"><TopBar app="admin" links={links} isOwner={false} /><Login api={api} onIn={setMe} /></div>;
+  if (!me) return <div className="ep-app"><TopBar app="admin" links={links} isOwner={false} forme={FORME ? { nav: [] } : null} /><Login api={api} onIn={setMe} /></div>;
 
   const preview = /^#\/preview\/([\w-]+)$/.exec(hash)?.[1];
+  const design = hash === "#/design" && me.role === "owner";
   const screen: Screen = preview ? "editions" : parseScreen(hash, me.role);
   const props = { api, me, onSignedOut: signedOut };
   const logout = async () => { try { await api.logout(); } catch (e) { void plainError(e); } setMe(null); location.hash = ""; };
   return (
     <div className="ep-app">
-      <TopBar app="admin" links={links} isOwner={owner} feed={feed} user={{ name: me.user?.name || me.user?.email || "You", email: me.user?.email }} onSignOut={logout}>
+      <TopBar app="admin" links={links} isOwner={owner} feed={feed} forme={FORME ? { nav: formeNav({ ...links, admin: "" }, design ? "design" : screen, screensFor(me.role).filter((s) => !["editions", "sources", "articles"].includes(s)).map((s) => [s, SCREEN_NAMES[s]])) } : null} user={{ name: me.user?.name || me.user?.email || "You", email: me.user?.email }} onSignOut={logout}>
         <strong data-testid="paper-name">{me.paper.name}</strong>
         {/* the health light is for the desk owner only; on the public address /readyz is closed, so an editor would always see "Problem" */}
         {owner && <StatusLight api={api} ops={links.ops} />}
         <PaperSwitcher api={api} me={me} onSwitched={(m) => setMe(m)} />
         <span className="ep-badge" data-testid="role" title={ROLE_WORDS[me.role]}>{me.role}</span>
       </TopBar>
-      <div className="shell">
-      <nav className="nav" aria-label="Sections">
+      <div className={FORME && !design && !preview && screen === "editions" ? "shell wide" : "shell"}>
+      {!FORME && <nav className="nav" aria-label="Sections">
         {screensFor(me.role).map((s) => <a key={s} href={`#/${s}`} aria-current={s === screen ? "page" : undefined}>{SCREEN_NAMES[s]}</a>)}
-      </nav>
+      </nav>}
       {me.role === "viewer" && <div className="flash ok" role="note">You can look around, but not change anything. Ask an owner for more access.</div>}
       <main key={me.paper.slug}>
+        {design && <Design />}
+        {!design && <>
         {preview && <Preview api={api} id={preview} />}
         {screen === "sources" && <Sources {...props} />}
         {screen === "articles" && <Articles {...props} />}
@@ -70,6 +76,7 @@ export function App({ api }: { api: Api }) {
         {screen === "connections" && <Connections {...props} />}
         {screen === "activity" && <Activity {...props} />}
         {screen === "settings" && <Settings {...props} />}
+        </>}
       </main>
       </div>
     </div>

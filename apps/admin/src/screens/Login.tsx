@@ -3,6 +3,7 @@ import type { Api } from "../api";
 import type { Me } from "../types";
 import { ApiError } from "../lib/words";
 import { FlashBar, useAction } from "../ui";
+import { FORME } from "../ui-switch";
 
 export function Login({ api, onIn }: { api: Api; onIn: (m: Me) => void }) {
   const [email, setEmail] = useState("");
@@ -25,13 +26,14 @@ export function Login({ api, onIn }: { api: Api; onIn: (m: Me) => void }) {
     if (ok) onIn(ok); else setPassword("");
     void setFlash;
   };
+  const paperField = <label>Paper <span className="muted">(only if you work on more than one)</span><input value={paper} onChange={(e) => setPaper(e.target.value)} placeholder="paper address, for example daily-demo" /></label>;
   return (
     <form className="login card" onSubmit={submit} aria-label="Sign in">
-      <h1>E-Paper Desk</h1>
-      <p className="muted">Sign in to run your paper.</p>
+      {FORME ? <h1>Sign in</h1> : <><h1>E-Paper Desk</h1>
+      <p className="muted">Sign in to run your paper.</p></>}
       <label>Email<input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
       <label>Password<input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
-      <label>Paper <span className="muted">(only if you work on more than one)</span><input value={paper} onChange={(e) => setPaper(e.target.value)} placeholder="paper address, for example daily-demo" /></label>
+      {FORME ? <details><summary>More options</summary>{paperField}</details> : paperField}
       <FlashBar flash={flash} />
       <button className="primary" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
     </form>

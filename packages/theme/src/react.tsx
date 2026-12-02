@@ -3,6 +3,7 @@ import { BELL_SVG } from "./html.js";
 import { AlertFeed, browserStorage, connectAlerts, type AlertEvent, type FeedSnapshot } from "./live.js";
 import { APP_NAMES, APP_ORDER, resolveLinks, type AppId, type AppLinks } from "./links.js";
 import { LOGO_PATHS } from "./logo.js";
+import { RegMark, type NavItem } from "./forme.js";
 
 /* The React version of the shared top bar and toasts. The ops desk uses the HTML-string twin (html.ts): same markup, same classes. */
 
@@ -47,9 +48,11 @@ export interface TopBarProps {
   onSignOut?: () => void | Promise<void>;
   feed?: AlertFeed | null;
   links?: AppLinks;
+  /** The Forme top bar (templates/ui.json switch): black, "Forme", these sections. */
+  forme?: { nav: NavItem[] } | null;
 }
 
-export function TopBar({ app, user, isOwner, children, onSignOut, feed, links: given }: TopBarProps) {
+export function TopBar({ app, user, isOwner, children, onSignOut, feed, links: given, forme }: TopBarProps) {
   const auto = useAppLinks();
   const links = given ?? auto;
   const [open, setOpen] = useState(false);
@@ -57,12 +60,20 @@ export function TopBar({ app, user, isOwner, children, onSignOut, feed, links: g
   const apps = APP_ORDER.filter((a) => a !== "ops" || isOwner);
   return (
     <>
-      <header className="ep-top" data-testid="topbar">
-        <a className="ep-brand" href={links[app]} data-testid="brand"><Logo /><span className="ep-word">E-Paper Desk</span></a>
+      <header className={forme ? "ep-top fm-top" : "ep-top"} data-testid="topbar">
+        {forme ? <a className="fm-brand" href={links.admin} data-testid="brand"><RegMark />Forme</a>
+          : <a className="ep-brand" href={links[app]} data-testid="brand"><Logo /><span className="ep-word">E-Paper Desk</span></a>}
         {children && <span className="ep-slot">{children}</span>}
-        <ul className="ep-links" aria-label="Apps">
-          {apps.map((a) => <li key={a}><a href={links[a]} aria-current={a === app ? "page" : undefined} data-testid={`link-${a}`}>{APP_NAMES[a]}</a></li>)}
-        </ul>
+        {forme ? (
+          <ul className="fm-nav" aria-label="Sections">
+            {forme.nav.map((n) => <li key={n.label}><a href={n.href} aria-current={n.current ? "page" : undefined} data-testid={n.testid}>{n.label}</a></li>)}
+            {isOwner && <li><a href={links.ops} data-testid="link-ops">{APP_NAMES.ops}</a></li>}
+          </ul>
+        ) : (
+          <ul className="ep-links" aria-label="Apps">
+            {apps.map((a) => <li key={a}><a href={links[a]} aria-current={a === app ? "page" : undefined} data-testid={`link-${a}`}>{APP_NAMES[a]}</a></li>)}
+          </ul>
+        )}
         <span className="ep-grow" />
         {isOwner && feed && (
           <div className="ep-bell">

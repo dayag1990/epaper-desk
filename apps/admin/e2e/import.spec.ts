@@ -56,7 +56,7 @@ test("import: add a feed, plain errors, sync, run edition, PDF, private preview,
   await expect(detail.getByTestId("page")).toHaveCount(2, { timeout: 10_000 });
   await expect(detail.getByTestId("import-note")).toContainText("3 chosen for the pages, 1 left out");
   await detail.getByRole("button", { name: "Make PDF" }).click();
-  await detail.getByRole("link", { name: /E-paper preview/ }).click({ timeout: 10_000 });
+  await detail.getByRole("link", { name: /E-paper preview|Open e-paper/ }).click({ timeout: 10_000 });
   await expect(page.getByTestId("preview-note")).toContainText("Private preview");
   await expect(page.getByTestId("preview-page")).toHaveText("Page 1 of 2");
   await page.getByTestId("zone").click();

@@ -67,10 +67,10 @@ main{position:relative;flex:1;min-width:0}
 .rows button:hover{background:var(--fm-workspace)}
 
 /* the story: plain reading, in the paper's own text face */
-.story article{max-width:68ch;margin:0 auto;line-height:1.55;overflow-wrap:break-word;user-select:text;-webkit-user-select:text;font-family:"Noto Serif",serif}
+.story article{max-width:68ch;margin:0 auto;line-height:1.55;overflow-wrap:break-word;user-select:text;-webkit-user-select:text;font-family:"Noto Serif",serif} /* design-check: story */
 .story article>*{margin:0 0 .8em}
 .story h2{font-size:1.6em;line-height:1.2;font-weight:700}
-.story article h3{margin:1.2em 0 .5em;padding:0;border:0;font:700 1.05em/1.3 "Noto Serif",serif}
+.story article h3{margin:1.2em 0 .5em;padding:0;border:0;font:700 1.05em/1.3 "Noto Serif",serif} /* design-check: story */
 .story .where,.story .byline{font:600 14px/1.4 var(--fm-font)}
 .story .where{color:var(--fm-secondary);margin-bottom:.4em}
 .story .byline{border-top:1px solid var(--fm-hairline);padding-top:.6em}

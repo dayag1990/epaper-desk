@@ -2,6 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import type { Article } from "@epaper/core";
 import { openStream } from "@epaper/theme";
 import { TopBar, useAlertFeed, useAppLinks } from "@epaper/theme/react";
+import { formeNav } from "@epaper/theme/forme";
+import { FORME } from "./ui-switch";
 import type { Api } from "./api";
 import { plainError } from "./errors";
 import { PageView } from "./PageView";
@@ -19,6 +21,9 @@ type Panel = null | "photo" | "tray" | "versions" | "ai";
 export function App({ store, api, cfg }: { store: EditorStore; api: Api; cfg: EditorConfig }) {
   const s = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const [editing, setEditing] = useState(() => window.innerWidth >= 900);
+  // Forme (owner, section H): full editing from 1024 px; below that the pages open view-only
+  const [wide, setWide] = useState(() => !FORME || window.innerWidth >= 1024);
+  useEffect(() => { if (!FORME) return; const f = () => setWide(window.innerWidth >= 1024); addEventListener("resize", f); return () => removeEventListener("resize", f); }, []);
   const [zoom, setZoomRaw] = useState(cfg.zoom && cfg.zoom > 0 ? cfg.zoom : 0.5);
   const anchor = useRef<{ r: number; ax: number; ay: number; vx: number; vy: number } | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
@@ -81,7 +86,7 @@ export function App({ store, api, cfg }: { store: EditorStore; api: Api; cfg: Ed
   const pid = s.active;
   const doc = pid ? s.docs[pid] : undefined;
   const access = pid ? s.access[pid] : undefined;
-  const canEdit = access?.mode === "edit";
+  const canEdit = access?.mode === "edit" && wide;
   const isEditing = editing && canEdit;
   const template = pid && doc ? store.templateOf(pid) : null;
   const item = doc?.items.find((i) => i.id === s.selected);
@@ -147,6 +152,9 @@ export function App({ store, api, cfg }: { store: EditorStore; api: Api; cfg: Ed
     goToEditionList();
   };
   const askLeave = (to: string | null) => { if (unsaved()) setLeave({ to, busy: false }); else void leaveNow(to); };
+  // the flatplan's "Place" link arrives with ?place=<story>: open the story tray, where it is placed
+  useEffect(() => { if (s.phase === "ready" && new URLSearchParams(location.search).has("place")) setPanel("tray"); }, [s.phase]);
+
   const saveAndLeave = async () => {
     if (!leave) return;
     setLeave({ ...leave, busy: true });
@@ -215,8 +223,8 @@ export function App({ store, api, cfg }: { store: EditorStore; api: Api; cfg: Ed
 
   return (
     <div className="app ep-app">
-      <TopBar app="editor" user={s.me ? { name: s.me.user.name || s.me.user.email || "You", email: s.me.user.email } : null} isOwner={isOwner} feed={feed} links={links} onSignOut={() => askLeave(SIGN_OUT)}>
-        <button className="btn" data-testid="editions-btn" onClick={() => askLeave(null)}>Editions</button>
+      <TopBar app="editor" forme={FORME ? { nav: formeNav(links, "editor") } : null} user={s.me ? { name: s.me.user.name || s.me.user.email || "You", email: s.me.user.email } : null} isOwner={isOwner} feed={feed} links={links} onSignOut={() => askLeave(SIGN_OUT)}>
+        <button className="btn" data-testid="editions-btn" onClick={() => askLeave(null)}>{FORME ? "All editions" : "Editions"}</button>
         <PaperSwitcher me={s.me} onPick={(slug) => askLeave(slug)} error={swErr} />
       </TopBar>
       <header className="top">
@@ -239,6 +247,8 @@ export function App({ store, api, cfg }: { store: EditorStore; api: Api; cfg: Ed
         {canEdit && <button className="btn" data-testid="save-now" onClick={() => void store.saveNow()} disabled={!s.dirty.length}>Save now</button>}
         {canEdit && <button className={`btn ${isEditing ? "on" : ""}`} data-testid="mode" onClick={() => setEditing(!editing)}>{isEditing ? "Reading view" : "Edit"}</button>}
       </header>
+
+      {!wide && <div className="larger" role="note" data-testid="larger-screen">View only here: open on a larger screen to edit.</div>}
 
       {access?.mode === "readonly" && (
         <div className="banner" data-testid="lock-banner" role="status">

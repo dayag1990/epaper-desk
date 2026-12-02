@@ -10,7 +10,10 @@ export interface PressMeta {
   report_key: string;
   report_name: string;
   failed: string[];
+  /** Per page results (exports made since the flatplan; older ones have only the edition figures). */
+  pages?: PressPageMeta[];
 }
+export interface PressPageMeta { page: number; max_ink_pct: number | null; min_ppi: number | null; rules: { id: string; pass: boolean; detail: string }[] }
 type Line = { msg?: string; pct?: number; press?: PressMeta };
 const lines = (log: unknown): Line[] => (Array.isArray(log) ? (log as Line[]) : []);
 export const pressMeta = (log: unknown): PressMeta | undefined => [...lines(log)].reverse().find((l) => l.press)?.press;
@@ -28,5 +31,6 @@ export function pressView(r: { id: string; status: string; log?: unknown }) {
     max_ink_pct: meta?.max_ink_pct ?? null,
     min_ppi: meta?.min_ppi ?? null,
     failed: meta?.failed ?? [],
+    pages: meta?.pages ?? [],
   };
 }

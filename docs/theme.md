@@ -1,5 +1,7 @@
 # Forme colours and the joined-up product
 
+> The design system is now Forme UI: see DESIGN.md. This page describes the old look, which is what shows while `templates/ui.json` is off (and still the ops desk).
+
 One look and one login for the four apps (editor, admin, reader, ops desk). Code: `packages/theme` (look, top bar, toasts, live streams) and `packages/sso` (the shared sign-in cookie). The newspaper page itself keeps its own template colours; only the app chrome around it uses the palette.
 
 ## 1. Palette and tokens
