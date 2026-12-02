@@ -23,6 +23,7 @@ export function exportRoutes(app: App, driver: FileDriver) {
     // A frozen edition can still be downloaded (a print or InDesign file changes nothing in it), but never turned into a new reader copy.
     if (editionFrozen(ed) && format === "pdf_screen" && req.body.build_epaper) throw frozenError();
     if (format === "pdf_press") throw new ApiError(501, "not_built", "Press PDF needs the client's press profile and is phase 2. Use the screen PDF.");
+    if (ed.status === "planning") throw new ApiError(409, "still_planning", "The pages are still being planned. Wait until they are all there, then try again.");
     const pages = await prisma.page.count({ where: { edition_id: ed.id, deleted_at: null } });
     if (!pages) throw new ApiError(409, "no_pages", "This edition has no pages yet. Run auto-plan first.");
     const row = await prisma.export.create({ data: { paper_id: p.paper_id, edition_id: ed.id, format, created_by: p.user_id, log: [] } });

@@ -44,7 +44,7 @@ function Detail({ api, id, me }: Pick<ScreenProps, "api" | "me"> & { id: string 
         {c.workEditions && !o.frozen && o.pages.length > 0 && !approved && <button disabled={busy} onClick={async () => { if (await ask("Approve every page that is not approved yet? Approved pages are locked until someone reopens them.", "Approve all")) await act(() => api.approveAll(id), "Pages approved.")(); }}>Approve all pages</button>}
       </div>
 
-      {c.workEditions && o.pages.length > 0 && (
+      {c.workEditions && o.pages.length > 0 && o.status !== "planning" && (
         <>
           <h4>Export</h4>
           <div className="row wrap">

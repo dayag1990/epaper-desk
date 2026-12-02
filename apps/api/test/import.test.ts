@@ -311,6 +311,19 @@ describe("the frozen edition", () => {
   });
 });
 
+describe("exports wait for the planner", () => {
+  it("no PDF of a half-planned edition", async () => {
+    const app = await buildApp();
+    await app.ready();
+    const ed = await db.edition.create({ data: { paper_id: A, date: new Date("2026-12-04"), name: "Import", origin: "import", status: "planning" } });
+    await db.page.create({ data: { paper_id: A, edition_id: ed.id, no: 1 } });
+    const r = await app.inject({ method: "POST", url: `/v1/editions/${ed.id}/exports`, headers: as("ed"), payload: { format: "pdf_screen" } });
+    expect(r.json().code).toBe("still_planning");
+    expect(h.jobs).toHaveLength(0);
+    await app.close();
+  });
+});
+
 describe("imported editions stay private until published", () => {
   it("preview needs a sign-in of the same paper; publishing needs the confirmation", async () => {
     const app = await buildApp();
