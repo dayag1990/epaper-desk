@@ -152,6 +152,8 @@ function toItem(a: Article, pageNo: number, n: number, t: Template, used: Set<st
     styles: { head: t.styles.head, sub: t.styles.sub, body: t.styles.body },
   };
   if (chosen?.hs) item.hs = chosen.hs;
+  // a summary-only story (an imported feed item with just a few lines) is set as a boxed brief, never as the lead
+  if (a.summary_only && rank > 0 && kind === "story") item.block = "brief";
   if (img) item.image = { asset_id: img.asset_id, ratio: chosen?.ratio ?? defaultRatio(kind, span), cutout: false, focal: [0.5, 0.4] };
   // the lead of a ruled page opens with a drop cap where the script allows it
   if (rank === 0 && kind === "story" && isRuled(t) && dropcapAllowed(a.body[0]?.text ?? "", t)) item.dropcap = true;

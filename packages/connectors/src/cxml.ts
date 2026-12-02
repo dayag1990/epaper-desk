@@ -5,6 +5,7 @@ import type { Connector, Mapping, RawItem } from "@epaper/core";
 import type { Adapter, ArticleDraft, IngestContext } from "./types.js";
 import { RejectError } from "./types.js";
 import { clean, detectScript, stableAssetId } from "./util.js";
+import { refuseDtd } from "./xmlguard.js";
 
 // Typefi ContentXML. parseCXML and toCXML are ported from epaper-desk-prototype.html.
 // The logic is the same; only the DOM walking changed (xmldom has no .children) and
@@ -34,6 +35,7 @@ const kids = (el: any, name: string): any[] => {
 };
 
 export function parseCXML(text: string): CxmlDoc {
+  refuseDtd(text);
   const problems: string[] = [];
   let doc: any;
   try {
