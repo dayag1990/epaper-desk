@@ -95,10 +95,10 @@ export function assignPages(articles: readonly Article[], pages?: number): PageS
   const take = (a: Article) => { left.delete(a); return a; };
   const pool = () => sorted.filter((a) => left.has(a));
 
-  const feature = N >= 3 ? pool().filter((a) => words(a) >= FEATURE_WORDS && a.images.length).sort((a, b) => words(b) - words(a))[0] : undefined;
+  const feature = N >= 3 ? pool().filter((a) => !isBrief(a) && words(a) >= FEATURE_WORDS && a.images.length).sort((a, b) => words(b) - words(a))[0] : undefined;
   if (feature) take(feature);
 
-  const score = (a: Article) => a.priority * 1000 + (a.images.length ? 500 : 0) + (isBrief(a) ? -5000 : 0) + (isOpinion(a) ? -3000 : 0) + Math.min(words(a), 400);
+  const score = (a: Article) => a.priority * 1000 + (a.images.length ? 500 : 0) + (isBrief(a) ? -1_000_000 : 0) + (isOpinion(a) ? -3000 : 0) + Math.min(words(a), 400);
   const lead = [...pool()].sort((a, b) => score(b) - score(a))[0] ?? feature;
   if (lead) take(lead);
   const nSec = N === 1 ? 3 : 2;
