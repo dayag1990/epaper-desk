@@ -4,6 +4,8 @@ import type { Story } from "./lib/stories";
 import type { PageInfo } from "./lib/types";
 
 export const SIZES = [16, 18, 20, 22, 25];
+/** A crosshead within the story: a short line of its own that ends in no stop. */
+const isSubhead = (t: string) => t.length < 48 && !/[.!?…:,;”"'’]$/.test(t);
 
 interface Props {
   story: Story;
@@ -52,7 +54,7 @@ export function StoryPanel({ story, article, page, size, onSize, prev, next, onS
             );
           })}
           {article === null && <p class="quiet" role="status">Reading the story from the page…</p>}
-          {article?.paragraphs.map((t, i) => <p class="text" key={i}>{t}</p>)}
+          {article?.paragraphs.map((t, i) => (isSubhead(t) ? <h3 key={i}>{t}</h3> : <p class="text" key={i}>{t}</p>))}
           {empty && <p class="quiet">The text of this story could not be read here.</p>}
           {story.url && <p><a class="fm-btn" data-testid="read-on-site" href={story.url} target="_blank" rel="noopener">Read on the website</a></p>}
         </article>
