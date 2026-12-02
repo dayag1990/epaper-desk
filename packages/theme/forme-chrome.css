@@ -15,7 +15,9 @@ html.forme :is(button, .btn, .ep-btn):not(.fm-btn, .fm-thumb, .fm-rowlink, .link
   min-height: 44px; border: 1.5px solid var(--fm-black); border-radius: var(--fm-radius); background: var(--fm-white); color: var(--fm-black); font-weight: 600; box-shadow: none; }
 html.forme :is(button.primary, .btn.primary, .btn.y, .ep-btn.primary):not(.fm-btn), html.forme .btn.on:not(.fm-btn) { background: var(--fm-black); color: var(--fm-white); }
 html.forme :is(button.primary, .btn.y, .ep-btn.primary):not(.fm-btn):hover:not(:disabled) { background: var(--fm-secondary); }
-html.forme :is(button.danger, .btn.r, .ep-btn.danger):not(.fm-btn) { background: var(--fm-magenta); color: var(--fm-black); box-shadow: none; }
+/* a destructive button is an ordinary one (ink is for status only); in the confirm box it is the main one */
+html.forme :is(button.danger, .btn.r, .ep-btn.danger):not(.fm-btn) { box-shadow: none; }
+html.forme .dialog button.danger { background: var(--fm-black); color: var(--fm-white); }
 html.forme .btn.ai { border-color: var(--fm-black); color: var(--fm-black); }
 html.forme :is(input:not([type=checkbox], [type=radio], [type=range]), select, textarea) { min-height: 44px; border: 1.5px solid var(--fm-black); border-radius: var(--fm-radius); box-shadow: none; }
 html.forme button.link { color: var(--fm-black); }
@@ -48,7 +50,6 @@ html.forme .fm-top :focus-visible { outline-color: var(--fm-cyan); }
 /* admin */
 html.forme .shell { max-width: 72rem; }
 html.forme .shell.wide { max-width: none; padding: 0; }
-html.forme .head { border-bottom: 1px solid var(--fm-black); }
 html.forme .login { max-width: 22rem; padding: 0 1rem; border: 0; }
 html.forme .login details { margin: .4rem 0; }
 html.forme .login summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; text-decoration: underline; }

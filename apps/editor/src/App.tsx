@@ -224,7 +224,7 @@ export function App({ store, api, cfg }: { store: EditorStore; api: Api; cfg: Ed
   return (
     <div className="app ep-app">
       <TopBar app="editor" forme={FORME ? { nav: formeNav(links, "editor") } : null} user={s.me ? { name: s.me.user.name || s.me.user.email || "You", email: s.me.user.email } : null} isOwner={isOwner} feed={feed} links={links} onSignOut={() => askLeave(SIGN_OUT)}>
-        <button className="btn" data-testid="editions-btn" onClick={() => askLeave(null)}>Editions</button>
+        <button className="btn" data-testid="editions-btn" onClick={() => askLeave(null)}>{FORME ? "All editions" : "Editions"}</button>
         <PaperSwitcher me={s.me} onPick={(slug) => askLeave(slug)} error={swErr} />
       </TopBar>
       <header className="top">

@@ -75,7 +75,8 @@ test("top bar: links between the apps, the ops desk link and the alert bell only
   await open(page, "ana");
   const bar = page.getByTestId("topbar");
   await expect(bar.getByRole("link", { name: "Editor", exact: true })).toHaveAttribute("aria-current", "page");
-  for (const n of ["Admin", "Reader"]) await expect(bar.getByRole("link", { name: n, exact: true })).toBeVisible();
+  const forme = await page.locator("html.forme").count(); // the Forme top bar lists the sections instead of "Admin"
+  for (const n of [forme ? "Editions" : "Admin", "Reader"]) await expect(bar.getByRole("link", { name: n, exact: true })).toBeVisible();
   await expect(bar.getByRole("link", { name: "Ops desk" })).toHaveCount(0);
   await expect(page.getByTestId("bell")).toHaveCount(0);
   await expect(page.getByTestId("who")).toHaveText("Ana Costa");

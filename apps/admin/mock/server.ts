@@ -239,7 +239,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
         // the print export reports progress, then offers three files; a paper date ending in -29 "fails" the preflight
         const bad = String(st.editions.find((e) => e.id === id)?.date).endsWith("-29");
         x.press = { pass: false, progress: 56, message: "Checking every page (preflight)", zip_url: null, report_url: null, max_ink_pct: null, min_ppi: null, failed: [], stale: false };
-        setTimeout(() => { x.status = "done"; x.url = `/v1/exports/${x.id}/download`; x.press = { ...x.press, pass: !bad, progress: 100, zip_url: `${x.url}?part=pages`, report_url: `${x.url}?part=report`, max_ink_pct: bad ? 245 : 206.3, min_ppi: 200, failed: bad ? ["Page 1, Total ink within limit: max 245% (limit 220%)"] : [] }; }, 900);
+        setTimeout(() => { x.status = "done"; x.url = `/v1/exports/${x.id}/download`; x.press = { ...x.press, pass: !bad, progress: 100, zip_url: `${x.url}?part=pages`, report_url: `${x.url}?part=report`, max_ink_pct: bad ? 245 : 206.3, min_ppi: 200, failed: bad ? ["Page 1, Total ink within limit: max 245% (limit 220%)"] : [], pages: [1, 2, 3, 4].map((n) => ({ page: n, max_ink_pct: bad && n === 1 ? 245 : 206.3, min_ppi: 200, rules: [["colour", "CMYK only"], ["ink", "within the limit"], ["images", "photos checked"], ["fonts", "all embedded"], ["black", "100% K, overprint"]].map(([id, detail]) => ({ id, pass: !(bad && n === 1 && id === "ink"), detail })) })) }; }, 900);
         return send(res, 202, { id: x.id, status: "queued", job_id: "j3" });
       }
       setTimeout(() => { x.status = "done"; x.url = `/v1/exports/${x.id}/download`; if (b.format === "pdf_screen") sx.readers.set(id, { id, status: "ready", version: 1, publish_at: null }); }, 600);

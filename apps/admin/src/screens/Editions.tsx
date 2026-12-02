@@ -45,16 +45,17 @@ function Detail({ api, id, me, bar }: Pick<ScreenProps, "api" | "me"> & { id: st
           <Toggle label="View" value={bar.view} options={[["flat", "Flatplan"], ["list", "List"]]} onChange={bar.setView} />
           <span className="fm-grow" />
           {c.workEditions && !o.frozen && <Button variant="primary" disabled={busy || o.status === "planning"} onClick={act(() => api.autoplan(id), "Planning started.")}>Run edition</Button>}
-          {live ? <a className="fm-btn" href={`#/preview/${o.reader!.id}`}>Open e-paper</a> : <Button disabled title="Make the PDF first: it builds the e-paper.">Open e-paper</Button>}
+          {live ? <a className="fm-btn" href={`#/preview/${o.reader!.id}`} title="E-paper preview, for signed-in staff only">Open e-paper</a> : <Button disabled title="Make the PDF first: it builds the e-paper.">Open e-paper</Button>}
         </Toolbar>
       )}
-      <div className="row between wrap fm-pad"><h3>{o.date}{o.name ? ` · ${o.name}` : ""}</h3>{bar ? <Chip data-testid="edition-status">{EDITION_WORDS[o.status] ?? o.status}{o.frozen ? ", frozen" : ""}</Chip> : <span className="pill" data-testid="edition-status">{EDITION_WORDS[o.status] ?? o.status}</span>}</div>
+      {bar && <FlashBar flash={flash} />}
+      {bar && <Flatplan api={api} me={me} o={o} view={bar.view} busy={busy} run={run} reload={reload} />}
+      <div className="row between wrap fm-pad"><h3>{bar ? "Edition " : ""}{o.date}{o.name ? ` · ${o.name}` : ""}</h3>{bar ? <Chip data-testid="edition-status">{EDITION_WORDS[o.status] ?? o.status}{o.frozen ? ", frozen" : ""}</Chip> : <span className="pill" data-testid="edition-status">{EDITION_WORDS[o.status] ?? o.status}</span>}</div>
       <p className="next fm-pad" data-testid="next-step">{bar ? nextStep(o).replace(/Auto-plan/g, "Run edition") : nextStep(o)}</p>
       {o.origin === "import" && <p className="muted" data-testid="import-note">Made from imported stories{o.stories ? `: ${o.stories.chosen} chosen for the pages${o.stories.left_out ? `, ${o.stories.left_out} left out for lack of room` : ""}` : ""}.</p>}
-      {o.reader && (o.reader.status === "ready" || o.reader.status === "published" || o.reader.status === "scheduled") && <div className={bar ? "row wrap fm-pad" : "row wrap"}><a className={bar ? "fm-btn" : "btn"} href={`#/preview/${o.reader.id}`}>E-paper preview (signed-in staff only)</a></div>}
-      <FlashBar flash={flash} />
+      {!bar && o.reader && (o.reader.status === "ready" || o.reader.status === "published" || o.reader.status === "scheduled") && <div className="row wrap"><a className="btn" href={`#/preview/${o.reader.id}`}>E-paper preview (signed-in staff only)</a></div>}
+      {!bar && <FlashBar flash={flash} />}
       {!bar && c.workEditions && !o.frozen && <div className="row wrap"><button className={o.pages.length ? "" : "primary"} disabled={busy || o.status === "planning"} onClick={act(() => api.autoplan(id), "Planning started.")}>{o.pages.length ? "Plan again" : "Auto-plan"}</button></div>}
-      {bar && <Flatplan api={api} me={me} o={o} view={bar.view} busy={busy} run={run} reload={reload} />}
       <div className={bar ? "fm-pad" : undefined}>
       {!bar && o.pages.length > 0 && (
         <ul className="pages">
