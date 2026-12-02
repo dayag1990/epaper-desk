@@ -66,7 +66,8 @@ async function main() {
     };
     if (a.image) {
       const f = join(site, 'img', `${a.slug}.jpg`);
-      await sharp(Buffer.from(svg(a.image.kind))).jpeg({ quality: 70, mozjpeg: true }).toFile(f);
+      // three times the drawing size (3600 x 2400): enough for 200 ppi across a broadsheet page in print
+      await sharp(Buffer.from(svg(a.image.kind)), { density: 216 }).jpeg({ quality: 82, mozjpeg: true }).toFile(f);
       rec.images.push({ asset_id: `ast_${ulid(i)}`, role: 'lead', src: imgUrl(a), caption: a.image.caption, credit: a.image.credit });
     }
     out.push(rec);

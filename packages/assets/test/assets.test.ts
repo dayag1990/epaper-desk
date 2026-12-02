@@ -133,8 +133,8 @@ describe("ingest", () => {
     const thumb = a.files.find((f) => f.kind === "thumb")!, web = a.files.find((f) => f.kind === "web")!;
     expect(thumb.key).toMatch(/\/thumb\/[0-9a-f]{64}\.webp$/);
     expect(Math.max(thumb.width, thumb.height)).toBe(400);
-    expect(Math.max(web.width, web.height)).toBe(1200); // never upscaled past the 1200 px original
-    expect(a.meta.px).toEqual([1200, 800]);
+    expect(Math.max(web.width, web.height)).toBe(1600); // the web copy is capped at 1600 px of a 3600 px original
+    expect(a.meta.px).toEqual([3600, 2400]);
     expect(a.meta.focal).toEqual([0.5, 0.5]);
   });
   it("duplicates share one hash (stored once by key)", async () => {
