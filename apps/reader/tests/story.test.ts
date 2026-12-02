@@ -48,6 +48,17 @@ describe("a story read out of the page", () => {
     expect(j.deck).toBe("d");
     expect(glue("early-", "morning")).toBe("early-morning");
   });
+  it("a drop cap that is a word of its own keeps its space; one that starts a word does not", () => {
+    const one = (rest: string): PageContent => ({ w: 600, h: 800, pictures: [], runs: [run(10, 100, 40, "A", 20), run(40, 70, 9, rest, 200), run(10, 130, 9, "The team went home.", 100)] });
+    expect(articleFrom(one("team of four has won."), 1, all, "x").paragraphs[0]).toMatch(/^A team of four/);
+    expect(articleFrom(one("lthough it rained."), 1, all, "x").paragraphs[0]).toMatch(/^Although it rained/);
+  });
+  it("finds a caption that is hardly larger than the body, under its picture", () => {
+    const p: PageContent = { w: 600, h: 800, pictures: [[0.05, 0.1, 0.9, 0.2]], runs: [run(30, 252, 8.53, "Rovers celebrate."), run(30, 280, 8.35, "ani came off the bench and scored the winner late on."), run(30, 295, 8.35, "It was a long night for the visitors from Marlow.")] };
+    const r = articleFrom(p, 1, all, "x");
+    expect(r.pictures[0]!.caption).toBe("Rovers celebrate.");
+    expect(r.paragraphs[0]).toMatch(/^ani came off/);
+  });
   it("leaves out the 'continued' lines", () => {
     const p: PageContent = { w: 100, h: 100, pictures: [], runs: [run(0, 10, 9, "Words here."), run(0, 30, 9, "Continued on page 4")] };
     expect(articleFrom(p, 1, all, "t").paragraphs).toEqual(["Words here."]);

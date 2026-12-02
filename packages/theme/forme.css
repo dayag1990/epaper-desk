@@ -27,7 +27,7 @@
 .fm-btn:hover:not(:disabled) { background: var(--fm-workspace); }
 .fm-btn.primary { background: var(--fm-black); color: var(--fm-white); }
 .fm-btn.primary:hover:not(:disabled) { background: var(--fm-secondary); }
-.fm-btn[aria-pressed="true"] { background: var(--fm-cyan); }
+.fm-btn[aria-pressed="true"], .fm-btn[aria-pressed="true"]:hover:not(:disabled) { background: var(--fm-cyan); }
 .fm-btn:disabled { opacity: .4; cursor: default; }
 .fm-select { min-height: 44px; max-width: 100%; padding: 0 .5rem; font: 600 15px/1.2 var(--fm-font); color: var(--fm-black); background: var(--fm-white); border: 1.5px solid var(--fm-black); border-radius: var(--fm-radius); cursor: pointer; }
 .fm-input { min-height: 44px; width: 100%; padding: 0 .7rem; font: 400 16px/1.2 var(--fm-font); color: var(--fm-black); background: var(--fm-white); border: 1.5px solid var(--fm-black); border-radius: var(--fm-radius); }
