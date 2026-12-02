@@ -147,26 +147,43 @@ test("20 of 20 sampled taps open the right story", async ({ page, context }) => 
 test("live: when the newsroom re-exports the edition, the open pages refresh by themselves (no reload) and say so", async ({ page, request }) => {
   await page.goto("/?poll=300#/latest/2");
   await expect(page.getByTestId("pageno")).toHaveText("Page 2 / 24");
-  await expect(page.locator("header .date")).toHaveText("2026-11-18");
+  await expect(page.locator("header .date")).toHaveText("Wednesday, 18 November 2026");
   await request.post(`${BASE}/__bump`);
-  await expect(page.locator("header .date")).toHaveText("2026-11-19", { timeout: 8000 });
+  await expect(page.locator("header .date")).toHaveText("Thursday, 19 November 2026", { timeout: 8000 });
   await expect(page.getByTestId("note")).toContainText("This edition was updated");
   await expect(page.getByTestId("pageno")).toHaveText("Page 2 / 24"); // still on the page being read
 });
 
-test("top bar: links to the other apps; no user and no ops desk link for the public", async ({ page }) => {
+test("the public reader has no Editor, Admin or Ops desk link and never asks who is signed in", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (r) => { if (/\/v1\/(me|auth)\b/.test(r.url())) asked.push(r.url()); });
   await page.goto("/#/latest/1");
-  const bar = page.getByTestId("topbar");
-  await expect(bar.getByRole("link", { name: "Reader", exact: true })).toHaveAttribute("aria-current", "page");
-  await expect(bar.getByRole("link", { name: "Editor", exact: true })).toBeVisible();
-  await expect(bar.getByRole("link", { name: "Admin", exact: true })).toBeVisible();
-  await expect(bar.getByRole("link", { name: "Ops desk" })).toHaveCount(0);
+  await expect(page.locator(".sheet img.base")).toBeVisible();
+  await expect(page.getByRole("link", { name: /editor|admin|ops desk/i })).toHaveCount(0);
+  await expect(page.locator('a[href*="admin"], a[href*="8100"], a[href*="8101"], a[href*="app."]')).toHaveCount(0);
   await expect(page.getByTestId("sign-out")).toHaveCount(0);
-  await expect(page.getByTestId("bell")).toHaveCount(0);
+  expect(asked).toEqual([]);
 });
 
-test("embed mode has no top bar", async ({ page }) => {
+test.describe("narrow phone", () => {
+  test.use({ viewport: { width: 360, height: 740 } });
+  test("the paper's name is shown in full at 360 px, with the date in words", async ({ page }) => {
+    await page.goto("/#/latest/1");
+    const title = page.locator("header .title");
+    await expect(title).toHaveText("The Riverton Herald");
+    // (the live-refresh test above may have moved the static edition on by a day)
+    await expect(page.locator("header .date")).toHaveText(/^(Wednesday, 18|Thursday, 19) November 2026$/);
+    const m = await title.evaluate((e) => ({ over: e.scrollWidth - e.clientWidth, tall: e.scrollHeight - e.clientHeight, right: e.getBoundingClientRect().right, style: getComputedStyle(e).textOverflow }));
+    expect(m.over).toBeLessThanOrEqual(0);
+    expect(m.style).not.toBe("ellipsis");
+    expect(m.right).toBeLessThanOrEqual(360);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+    await expect(page).toHaveTitle(/^The Riverton Herald/);
+  });
+});
+
+test("embed mode shows only the cover", async ({ page }) => {
   await page.goto("/?embed=1#/latest/1");
   await expect(page.getByTestId("cover")).toBeVisible();
-  await expect(page.getByTestId("topbar")).toHaveCount(0);
+  await expect(page.locator("header")).toHaveCount(0);
 });
