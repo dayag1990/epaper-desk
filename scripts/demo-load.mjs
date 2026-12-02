@@ -85,7 +85,7 @@ if (r.status >= 300) fail("could not create the edition", r);
 const editionId = r.json.id;
 r = await call("POST", `/v1/editions/${editionId}/autoplan`, PAGES ? { pages: PAGES } : {});
 if (r.status >= 300) fail("auto-plan did not start", r);
-const ed = await until("the planned pages", async () => { const e = (await call("GET", `/v1/editions/${editionId}`)).json; return (e.pages ?? []).length >= (PAGES || 8) && e.status !== "planning" ? e : null; });
+const ed = await until("the planned pages", async () => { const e = (await call("GET", `/v1/editions/${editionId}`)).json; return (e.pages ?? []).length >= (PAGES || 8) && e.status !== "planning" ? e : null; }, 600000); // a set with elastic photos renders several arrangements per page
 step(5, `auto-planned ${ed.pages.length} pages (${secs()})`);
 
 r = await call("POST", `/v1/editions/${editionId}/exports`, { format: "pdf_screen" });
