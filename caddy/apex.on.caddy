@@ -1,0 +1,4 @@
+# formedesk.com -> app.formedesk.com. Switched on 2026-12-02, after both Hostinger nameservers answered 84.247.190.109.
+formedesk.com {
+	redir https://app.formedesk.com{uri} permanent
+}

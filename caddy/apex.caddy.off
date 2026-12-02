@@ -1,4 +1,0 @@
-# Rename to apex.on.caddy and restart Caddy once `dig +short A formedesk.com` shows 84.247.190.109 and nothing else.
-formedesk.com {
-	redir https://app.formedesk.com{uri} permanent
-}

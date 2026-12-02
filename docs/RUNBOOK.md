@@ -149,7 +149,7 @@ The backup service keeps a **ledger** (`/srv/epaper/b2-ledger.json`, one record 
 |---|---|
 | https://app.formedesk.com | editor and admin console |
 | https://paper.formedesk.com | reader (only `thenpothigai` can be read here) |
-| formedesk.com | not served yet: its DNS record still points elsewhere. When `dig +short A formedesk.com` shows only 84.247.190.109: `mv caddy/apex.caddy.off caddy/apex.on.caddy` and restart the `epaper-caddy` container |
+| https://formedesk.com | redirects to app.formedesk.com (`caddy/apex.on.caddy`) |
 
 - Only ports 22, 80 and 443 are open. 8100, 8101, 8102 listen on the server itself only.
 - **The ops desk has no public name.** From a computer or a phone SSH app: `ssh -L 8101:127.0.0.1:8101 epaper@84.247.190.109`, then open http://localhost:8101 .
