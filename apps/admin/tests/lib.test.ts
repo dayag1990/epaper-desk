@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { caps, parseScreen, screensFor } from "../src/lib/roles";
-import { ApiError, checkDate, confidenceWords, fillTone, fillWords, isBusy, mappingToRows, nextStep, plainError, rowsToMapping, tomorrow } from "../src/lib/words";
+import { ApiError, checkDate, confidenceWords, fillTone, fillWords, isBusy, mappingToRows, nextStep, plainError, printLabels, printUrl, rowsToMapping, tomorrow } from "../src/lib/words";
 import { Api } from "../src/api";
 import type { Overview } from "../src/types";
 
@@ -92,5 +92,17 @@ describe("api client", () => {
     await a.articles({ q: "a b", section: "", hidden: "no" });
     expect(seen!.url).toBe("/v1/admin/articles?q=a%20b&hidden=no");
     expect(seen!.init!.credentials).toBe("include");
+  });
+});
+
+describe("print PDF buttons", () => {
+  const done = { status: "done", url: "u", press: { pass: true, zip_url: "z", report_url: "r" } };
+  it("says press-ready only for a finished file that passed and is up to date", () => {
+    expect(printLabels(done).pdf).toBe("Print PDF (press-ready)");
+    for (const e of [undefined, { status: "running" }, { status: "done", press: { pass: false } }, { status: "done", press: { pass: true, stale: true } }]) expect(printLabels(e).pdf).toBe("Print PDF (preflight pending)");
+  });
+  it("offers the three files, and none while out of date", () => {
+    expect([printUrl(done, "pdf"), printUrl(done, "pages"), printUrl(done, "report")]).toEqual(["u", "z", "r"]);
+    expect(printUrl({ ...done, press: { ...done.press, stale: true } }, "pdf")).toBeNull();
   });
 });
