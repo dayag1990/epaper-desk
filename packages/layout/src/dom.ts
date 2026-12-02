@@ -231,6 +231,196 @@ export async function domReady(): Promise<void> {
   });
 }
 
+export interface TypesetArgs {
+  /** false: only fit the headlines and take any frozen lines apart again (do this before changing the body size). Default true. */
+  justify?: boolean;
+  /** Item id of the story being typed in (the editor): its paragraphs stay plain, justified by the browser, with the same breaks. */
+  skip?: string | null;
+}
+export interface TypesetReport {
+  heads: { item: string; level: string; px: number; lines: number; broken: boolean; over: boolean }[];
+  /** inter-character mode: justified lines, how many hit the letter-spacing cap, and the spacing used on each (em). */
+  lines: number;
+  capped: number;
+  spacing: number[];
+}
+/**
+ * The opt-in typesetting that CSS cannot do, on every .page of the document; a page without data-typeset is left alone.
+ * Idempotent. Self-contained (serialised into Chromium); the editor calls the same code. Call after domReady().
+ *  1. headline copy-fit: every .head[data-fit] gets the largest size that fits its width in the level's line count;
+ *  2. inter-character justification (data-justify): the browser's own lines are frozen (one nowrap span per line, textContent
+ *     unchanged) and each line's slack goes to letter-spacing, capped, the rest to the word spaces. The last line of a
+ *     paragraph is left alone. Chromium 131 has no text-justify, so this is the only way that is the same everywhere.
+ */
+export function domTypeset(a?: TypesetArgs): TypesetReport {
+  const rep: TypesetReport = { heads: [], lines: 0, capped: 0, spacing: [] };
+  const pages = Array.from(document.querySelectorAll<HTMLElement>(".page[data-typeset]"));
+  type Raw = HTMLElement & { __epRaw?: string };
+  for (const page of pages) {
+    page.querySelectorAll<Raw>("p[data-frozen]").forEach((p) => {
+      if (p.__epRaw != null) p.innerHTML = p.__epRaw;
+      p.removeAttribute("data-frozen");
+      p.style.removeProperty("text-align");
+    });
+    // ---- headlines
+    page.querySelectorAll<HTMLElement>(".head[data-fit]").forEach((h) => {
+      if (!h.offsetWidth || !(h.textContent ?? "").trim()) return;
+      const chain = JSON.parse(h.dataset.fit!) as [number, number, number[], string][];
+      const count = (): number => {
+        const r = document.createRange();
+        r.selectNodeContents(h);
+        const rs = Array.from(r.getClientRects()).filter((c) => c.width > 0.5).sort((x, y) => x.top - y.top);
+        let n = 0, last = -1e9;
+        for (const c of rs) if (c.top > last + c.height * 0.5) { n++; last = c.top; }
+        return n;
+      };
+      const at = (px: number) => { h.style.setProperty("font-size", px + "px", "important"); return { lines: count(), over: h.scrollWidth > h.clientWidth + 1 }; };
+      const largest = (min: number, max: number, n: number): number | null => {
+        const ok = (px: number) => { const m = at(px); return !m.over && m.lines <= n; };
+        if (!ok(min)) return null;
+        let lo = 0, hi = Math.floor((max - min) / 0.5);
+        while (lo < hi) { const m = (lo + hi + 1) >> 1; if (ok(min + m * 0.5)) lo = m; else hi = m - 1; }
+        return min + lo * 0.5;
+      };
+      /** fewest lines that still gives a headline a third of the way up the level, else the biggest size the level allows */
+      const pick = ([min, max, ns]: [number, number, number[], string]): number | null => {
+        let best: number | null = null;
+        for (const n of [...ns].sort((x, y) => x - y)) {
+          const px = largest(min, max, n);
+          if (px == null) continue;
+          if (px >= min + (max - min) / 3) return px;
+          if (best == null || px > best) best = px;
+        }
+        return best;
+      };
+      h.classList.remove("hb");
+      let px: number | null = null, level = chain[0]!;
+      for (const l of chain) { px = pick(l); level = l; if (px != null) break; }
+      let broken = false;
+      if (px == null) {
+        // too long for every level: only a word wider than the column may break between syllables; otherwise it takes more lines
+        if (at(level[0]).over) { h.classList.add("hb"); broken = true; }
+        const most = Math.max(...level[2]);
+        for (let n = most; n <= most + 3 && px == null; n++) px = largest(level[0], level[1], n);
+      }
+      const final = px ?? level[0];
+      const m = at(final);
+      const deck = h.closest(".story")?.querySelector<HTMLElement>(".sub[data-deck-min]");
+      if (deck) {
+        deck.style.removeProperty("font-size");
+        const own = parseFloat(getComputedStyle(deck).fontSize), cap = Math.max(parseFloat(deck.dataset.deckMin!), Math.round(final * 0.8 * 2) / 2);
+        if (own > cap) deck.style.setProperty("font-size", cap + "px", "important");
+      }
+      rep.heads.push({ item: (h.closest(".story") as HTMLElement | null)?.dataset.item ?? "", level: level[3], px: final, lines: m.lines, broken, over: m.over || m.lines > Math.max(...level[2]) });
+    });
+    // a deck or kicker with a word wider than its column may use the syllable breaks too
+    page.querySelectorAll<HTMLElement>(".sub, .kicker").forEach((el) => {
+      el.classList.remove("hb");
+      if (el.offsetWidth && el.scrollWidth > el.clientWidth + 1) el.classList.add("hb");
+    });
+    // ---- inter-character justification
+    if (page.dataset.justify !== "inter-character" || a?.justify === false) continue;
+    const capEm = parseFloat(page.dataset.lcap ?? "0.08");
+    const k = page.getBoundingClientRect().width / page.offsetWidth;
+    const seg = new Intl.Segmenter("ta", { granularity: "grapheme" });
+    interface Line { body: HTMLElement; span: HTMLElement; fs: number; spaces: number; right: number; first: [Text, number]; last: [Text, number, number]; v0: number; v1: number; units: number; slack: number; ls: number }
+    const todo: Line[] = [];
+    const plan: { p: Raw; body: HTMLElement; starts: [Node, number][] }[] = [];
+    // read every paragraph's natural lines first (one layout), then rebuild them all
+    page.querySelectorAll<HTMLElement>(".story").forEach((s) => {
+      if (a?.skip && s.dataset.item === a.skip) return;
+      const body = s.querySelector<HTMLElement>(".body");
+      if (!body || !body.offsetWidth) return;
+      const cs = getComputedStyle(body);
+      const n = parseInt(cs.columnCount, 10) || 1, gap = parseFloat(cs.columnGap) || 0;
+      const colW = (body.offsetWidth - gap * (n - 1)) / n;
+      const bx = body.getBoundingClientRect().left / k;
+      body.querySelectorAll<Raw>(":scope > p").forEach((p) => {
+        if (p.querySelector(".dc")) return;
+        const starts: [Node, number][] = [[p, 0]];
+        const w = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+        let top = NaN, col = -1;
+        for (let t = w.nextNode() as Text | null; t; t = w.nextNode() as Text | null) {
+          for (const g of seg.segment(t.data)) {
+            if (/^\s+$/.test(g.segment)) continue;
+            const r = document.createRange();
+            r.setStart(t, g.index); r.setEnd(t, g.index + g.segment.length);
+            const b = r.getClientRects()[0];
+            if (!b || !b.width) continue;
+            const c = Math.floor((b.left / k - bx + 1) / (colW + gap));
+            if (!Number.isNaN(top) && (Math.abs(b.top - top) > b.height * 0.4 || c !== col)) starts.push([t, g.index]);
+            if (Number.isNaN(top) || Math.abs(b.top - top) > b.height * 0.4 || c !== col) { top = b.top; col = c; }
+          }
+        }
+        if (starts.length > 1) plan.push({ p, body, starts });
+      });
+    });
+    const built: { body: HTMLElement; spans: HTMLElement[] }[] = [];
+    for (const { p, body, starts } of plan) {
+      const frags = starts.map((st, i) => {
+        const r = document.createRange();
+        r.setStart(st[0], st[1]);
+        if (i + 1 < starts.length) r.setEnd(starts[i + 1]![0], starts[i + 1]![1]); else r.setEnd(p, p.childNodes.length);
+        const f = r.cloneContents();
+        f.querySelectorAll("wbr").forEach((x) => x.remove()); // a <wbr> breaks even inside nowrap
+        return f;
+      });
+      p.__epRaw = p.innerHTML;
+      p.setAttribute("data-frozen", "1");
+      p.style.setProperty("text-align", "left");
+      const spans = frags.map((f) => { const s = document.createElement("span"); s.className = "ln"; s.appendChild(f); s.style.setProperty("letter-spacing", "0.01px", "important"); return s; });
+      p.replaceChildren(...spans.flatMap((s, i) => (i ? [document.createElement("br"), s] : [s])));
+      built.push({ body, spans: spans.slice(0, -1) });
+    }
+    for (const { body, spans } of built) {
+      const cs = getComputedStyle(body);
+      const n = parseInt(cs.columnCount, 10) || 1, gap = parseFloat(cs.columnGap) || 0;
+      const colW = (body.offsetWidth - gap * (n - 1)) / n;
+      const bx = body.getBoundingClientRect().left / k;
+      for (const s of spans) {
+        const w = document.createTreeWalker(s, NodeFilter.SHOW_TEXT);
+        let first: [Text, number] | null = null, last: [Text, number, number] | null = null, text = "";
+        for (let t = w.nextNode() as Text | null; t; t = w.nextNode() as Text | null) {
+          text += t.data;
+          for (const g of seg.segment(t.data)) {
+            if (/^\s+$/.test(g.segment)) continue;
+            first ??= [t, g.index];
+            last = [t, g.index, g.index + g.segment.length];
+          }
+        }
+        if (!first || !last) continue;
+        const fr = document.createRange();
+        fr.setStart(first[0], first[1]); fr.setEnd(first[0], first[1] + 1);
+        const x0 = fr.getClientRects()[0]!.left / k;
+        const c = Math.floor((x0 - bx + 1) / (colW + gap));
+        todo.push({ body, span: s, fs: parseFloat(getComputedStyle(s).fontSize), spaces: (text.replace(/^\s+|\s+$/g, "").match(/[ \u00a0]/g) ?? []).length, right: bx + c * (colW + gap) + colW, first, last, v0: 0, v1: 0, units: 0, slack: 0, ls: 0 });
+      }
+    }
+    /** width left over on the line right now, for a given letter-spacing (the spacing after the last letter does not show) */
+    const slackOf = (l: Line, ls: number) => {
+      const r = document.createRange();
+      r.setStart(l.last[0], l.last[1]); r.setEnd(l.last[0], l.last[2]);
+      const rs = r.getClientRects();
+      return l.right - (rs[rs.length - 1]!.right / k - ls);
+    };
+    for (const l of todo) l.v0 = slackOf(l, 0.01);
+    for (const l of todo) l.span.style.setProperty("letter-spacing", "1px", "important");
+    for (const l of todo) l.v1 = slackOf(l, 1);
+    for (const l of todo) {
+      l.units = (l.v0 - l.v1) / 0.99; // how much 1 px of spacing widens the visible line: the units - 1 of "slack / (units - 1)"
+      const want = l.units > 0.5 ? 0.01 + l.v0 / l.units : 0;
+      l.ls = Math.max(-0.02 * l.fs, Math.min(capEm * l.fs, want));
+      if (want > capEm * l.fs) rep.capped++;
+      l.span.style.setProperty("letter-spacing", l.ls.toFixed(4) + "px", "important");
+    }
+    for (const l of todo) l.slack = slackOf(l, l.ls);
+    for (const l of todo) if (l.spaces && Math.abs(l.slack) > 0.05) l.span.style.setProperty("word-spacing", (l.slack / l.spaces - 0.005).toFixed(4) + "px", "important");
+    rep.lines += todo.length;
+    rep.spacing.push(...todo.map((l) => +(l.ls / l.fs).toFixed(4)));
+  }
+  return rep;
+}
+
 export interface DomLine {
   /** Stable id of the text element: "<item>.<role>[.<paragraph n>]" ("furniture.<class>.<n>" for masthead and strip). */
   key: string;
@@ -263,8 +453,17 @@ export function domLines(): DomLine[] {
     s.querySelectorAll(".body p").forEach((el, i) => els.push({ el, key: `${item}.body.${i}` }));
   });
   for (const { el, key } of els) {
-    const tn = Array.from(el.childNodes).find((c) => c.nodeType === 3) as Text | undefined;
-    if (!tn) continue;
+    // plain elements: their own text node. Elements with break points or frozen lines: every text node inside, in order.
+    const marked = !!el.querySelector(":scope wbr, :scope .nw, :scope .ln");
+    const nodes: Text[] = [];
+    if (marked) {
+      const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let t = w.nextNode() as Text | null; t; t = w.nextNode() as Text | null) if (!(el.matches(".cap") && t.parentElement?.closest(".credit"))) nodes.push(t);
+    } else {
+      const t = Array.from(el.childNodes).find((c) => c.nodeType === 3) as Text | undefined;
+      if (t) nodes.push(t);
+    }
+    if (!nodes.length) continue;
     // one Range per grapheme cluster, so a break inside a "word" (after a hyphen, say) shows up as a line change too
     type Cur = { text: string; first: string; sp: boolean; x0: number; y0: number; x1: number; y1: number };
     let cur: Cur | null = null;
@@ -274,7 +473,7 @@ export function domLines(): DomLine[] {
       cur = null;
     };
     let space = false;
-    for (const g of new Intl.Segmenter("ta", { granularity: "grapheme" }).segment(tn.data)) {
+    for (const tn of nodes) for (const g of new Intl.Segmenter("ta", { granularity: "grapheme" }).segment(tn.data)) {
       const at = g.index;
       const pos = at + g.segment.length;
       if (/^\s+$/.test(g.segment)) { space = true; continue; }

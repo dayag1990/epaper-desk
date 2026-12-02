@@ -5,7 +5,7 @@ import { defaultRatio, defaultSpan } from "./render.js";
 import { packSpans } from "./pack.js";
 import { colsForSpan, dropcapAllowed, isRuled, type Slot, type Template } from "./template.js";
 import { round } from "./units.js";
-import { isTiered, planTiers, tierCols, type TierPlan } from "./tiers.js";
+import { isTiered, planAlternatives, planTiers, tierCols, type TierPlan } from "./tiers.js";
 
 export interface AdBooking {
   page: number; // 1-based
@@ -231,6 +231,12 @@ const holePenalty = (hole_pct: number | undefined): number => Math.max(0, (hole_
 /** A ruled page also prefers readable type: a little cost for every px the body size sits below the template's comfortable size. */
 const sizePenalty = (px: number, t: Template): number => Math.max(0, t.body.start_px - 1.5 - px) * 0.02;
 
+/** How many arrangements of an elastic page are rendered. */
+const ARRANGEMENTS = 6;
+/** Lower is better: no overflow, the body size the template asks for, a full page, few holes. */
+const elasticScore = (f: FitReport, t: Template, target: number): number =>
+  (f.overflow ? 10 + f.fill : 0) + Math.abs(f.body_px - t.body.start_px) * 0.25 + Math.max(0, target - f.fill) * 3 + (f.hole_pct ?? 0) * 0.012;
+
 /**
  * Auto-plan: articles -> PageDocs for N pages. Deterministic (no AI, no clock, no randomness).
  *  1. sort by hint order / priority, group by section (sections in order of first appearance);
@@ -288,17 +294,27 @@ export async function autoPlan(
     const used = new Set<string>();
     // a ruled page leads with its most important story, wherever it sat in the queue
     const lead = isTiered(t) ? leadFirst([...list].sort(order)) : list;
-    const plan = isTiered(t) ? planTiers(lead, t, compact.get(p) ?? 0) : [];
+    // elastic photos (opt-in): render several arrangements and keep the one that measures best
+    const elastic = !!t.body.photo_grow && list.length > 0;
+    const plans = !isTiered(t) ? [[]] : elastic && !list.some((a) => spanOv.has(a.id)) ? planAlternatives(lead, t, compact.get(p) ?? 0, ARRANGEMENTS) : [planTiers(lead, t, compact.get(p) ?? 0)];
+    let ev: Ev | null = null;
+    for (const plan of plans) {
+    used.clear();
     const items = lead.map((a, i) => toItem(a, p, i + 1, t, used, spanOv.get(a.id), plan[i]));
     (opts.ads ?? []).filter((x) => x.page === p).forEach((ad, i) =>
       items.push({ id: `it_p${p}ad${i + 1}`, kind: "ad", slot: `adverts-${i + 1}`, span: t.columns, cols: 1, image: { asset_id: ad.asset_id, ratio: ad.ratio ?? 9, cutout: false, focal: [0.5, 0.5] } }));
-    const doc = buildDoc(p, t, items, opts, section);
+    let doc = buildDoc(p, t, items, opts, section);
+    // a template that asks for it: photos take up the slack (or give room) first, so the body keeps the size the template asks for
+    if (t.body.photo_grow && list.length) doc = await engine.balancePhotos(doc, t, articles);
     let fit = await engine.fit(doc, t, articles, opts.fit);
     if (!fit.overflow && list.length && fit.fill < targetFill) {
       const grown = await engine.fitGrow(doc, t, articles, targetFill);
       if (!grown.overflow && grown.fill > fit.fill) fit = grown;
     }
-    const ev = { t, fit };
+    const next = { t, fit };
+    if (!ev || elasticScore(next.fit, t, targetFill) < elasticScore(ev.fit, t, targetFill) - 1e-9) ev = next;
+    }
+    if (!ev) throw new Error("no arrangement for page " + p);
     cache.set(key, ev);
     return ev;
   };
@@ -405,7 +421,7 @@ export async function autoPlan(
           const lead = tiered ? leadFirst([...list].sort(order))[0] : undefined;
           const spanOf = (x: Article) => evals[i]!.fit.doc.items.find((it) => it.article_id === x.id)?.span ?? 3;
           const others = lead ? Math.max(...list.filter((x) => x !== lead).map(spanOf), 2) : 2;
-          const floor = lead && a === lead ? Math.max(Math.ceil(evals[i]!.t.columns * 0.6), others) : 2;
+          const floor = lead && a === lead ? Math.max(Math.ceil(evals[i]!.t.columns * 0.6), others, leadSlot(evals[i]!.t)?.min_span ?? 0) : 2;
           const ceil = lead && a !== lead ? spanOf(lead) : evals[i]!.t.columns;
           if (next < floor || next > ceil || spent()) continue;
           const old = spanOv.get(a.id);

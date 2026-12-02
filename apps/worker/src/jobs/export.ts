@@ -5,7 +5,7 @@ import { prisma } from "../db.js";
 import { articlesForRender, driver, day, edRef, emitWebhook, enqueue, loadArticles, storeFile, type JobCtx } from "../ctx.js";
 import { pool } from "../pool.js";
 import { publishEvent } from "../events.js";
-import { templateSet } from "../templates.js";
+import { paperTemplates } from "../templates.js";
 import type { Envelope } from "../main.js";
 
 const logLine = (msg: string) => ({ at: new Date().toISOString(), msg });
@@ -23,7 +23,7 @@ export async function exportRun(e: Envelope, job: JobCtx) {
     const paper = await prisma.paper.findUniqueOrThrow({ where: { id: e.paper_id } });
     const rows = await prisma.page.findMany({ where: { edition_id: ed.id, deleted_at: null }, orderBy: { no: "asc" } });
     if (!rows.length) throw new Error("This edition has no pages.");
-    const templates = templateSet(ed.template_set);
+    const templates = paperTemplates(ed.template_set, paper);
     const docs = rows.map((r) => PageDocSchema.parse(r.doc));
     const pages: EditionPage[] = docs.map((doc, i) => ({ doc, template: templates.find((t) => t.id === doc.page.template) ?? templates.find((t) => t.id === rows[i]!.template_id) ?? templates[0]! }));
     const ids = [...new Set(docs.flatMap((d) => d.items.map((i) => i.article_id).filter(Boolean) as string[]))];

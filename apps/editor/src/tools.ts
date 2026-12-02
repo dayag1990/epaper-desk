@@ -272,6 +272,7 @@ export const PAGE_SIZES = [
   { id: "berliner", label: "Berliner 315×470", w: 315, h: 470 },
   { id: "tabloid", label: "Tabloid 280×430", w: 280, h: 430 },
   { id: "a3", label: "A3 297×420", w: 297, h: 420 },
+  { id: "ta-330x526", label: "Broadsheet 330×526", w: 330, h: 526 },
 ] as const;
 export function setPageSize(docs: Docs, pageId: string, sizeId: string): Docs {
   const s = PAGE_SIZES.find((x) => x.id === sizeId);

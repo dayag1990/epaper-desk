@@ -13,16 +13,42 @@ export const SECTIONS = ["முதல் பக்கம்", "தமிழ்�
 export const DATE_TA = "நவம்பர் 24, 2026";
 export const taTemplates = (): Template[] => loadTemplateSet(join(ROOT, "templates/broadsheet-ta"));
 
+/**
+ * The 40 articles with pictures where the feed has them (as the demo paper has): "none" = no pictures, "grey" = grey boards,
+ * or the folder that holds the demo photos (ph-NNN.jpg), scaled down as the worker does before a render.
+ */
+export async function tamilArticles(pictures: "none" | "grey" | (string & {}), sharpLib?: (f: string) => { resize(o: object): { jpeg(o: object): { toBuffer(): Promise<Buffer> } } }): Promise<Article[]> {
+  const arts = await readFeed();
+  if (pictures === "none") return arts.map((a) => ({ ...a, images: [] }));
+  const out: Article[] = [];
+  for (const a of arts) {
+    const images = [];
+    for (const im of a.images) {
+      let src = PLACEHOLDER;
+      if (pictures !== "grey" && sharpLib) {
+        const file = join(pictures, im.src!.split("/").pop()!);
+        src = "data:image/jpeg;base64," + (await sharpLib(file).resize({ width: 1200, height: 1200, fit: "inside" }).jpeg({ quality: 78 }).toBuffer()).toString("base64");
+      }
+      images.push({ ...im, src });
+    }
+    out.push({ ...a, images });
+  }
+  return out;
+}
+
 /** The 40 Tamil articles exactly as the connectors RSS adapter reads them from the generated demo site. */
 export async function ingestTamil(): Promise<Article[]> {
+  // the feed now carries photos (media:content); these tests are about the text and use their own placeholder photos
+  return (await readFeed()).map((a) => ({ ...a, images: [] }));
+}
+async function readFeed(): Promise<Article[]> {
   const xml = readFileSync(join(ROOT, "fixtures/demo-site-ta/site/rss.xml"), "utf8");
   const fetcher = { get: async (u: string) => ({ url: u, status: 200, contentType: "application/rss+xml", text: xml }) };
   const store = new MemoryArticleStore();
   const mapping = { ...RSS_DEFAULT_MAPPING, lang: "const:ta", script: "const:Taml" };
   const rep = await syncSource(createRssConnector(fetcher as never), { url: "http://127.0.0.1:8190/rss.xml", limit: 200 }, mapping, { paperId: "pap_ta", sourceId: "src_ta" }, store);
   if (rep.created !== 40 || rep.rejected.length) throw new Error(`ingest gave ${rep.created} articles, ${rep.rejected.length} rejected`);
-  // the feed now carries photos (media:content); these tests are about the text and use their own placeholder photos
-  return store.all().map((a) => ({ ...a, images: [] }));
+  return store.all();
 }
 
 const PLACEHOLDER = "data:image/svg+xml;base64," + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1600"><rect width="2400" height="1600" fill="#8a8a8a"/></svg>').toString("base64");
@@ -90,4 +116,4 @@ export function proofDocs(arts: readonly Article[], templates: readonly Template
   return [{ doc: mk(9, p9), template: t }, { doc: mk(10, p10), template: t }];
 }
 
-export { badStart, matchPage, pdfFonts, pdfWords, squash } from "./pdf.js";
+export { badStart, brokenPulliLines, matchPage, pdfFonts, pdfWords, squash } from "./pdf.js";

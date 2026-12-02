@@ -19,7 +19,7 @@ export function paperCss(t: Template, opts: CssOptions = {}): string {
   const faces = t.fonts.faces
     .map((f) => {
       const ext = f.src.split(".").pop()!.toLowerCase();
-      return `@font-face{font-family:"${f.family}";src:url("${fontUrl(f.src, base)}") format("${f.format ?? FORMAT[ext] ?? "truetype"}");${f.weight ? `font-weight:${f.weight};` : ""}${f.stretch ? `font-stretch:${f.stretch};` : ""}font-display:block}`;
+      return `@font-face{font-family:"${f.family}";src:url("${fontUrl(f.src, base)}") format("${f.format ?? FORMAT[ext] ?? "truetype"}");${f.weight ? `font-weight:${f.weight};` : ""}${f.stretch ? `font-stretch:${f.stretch};` : ""}${f.style ? `font-style:${f.style};` : ""}font-display:block}`;
     })
     .join("\n");
   return `${faces}
@@ -70,8 +70,21 @@ export function paperCss(t: Template, opts: CssOptions = {}): string {
 .fig.empty small{display:block;font-weight:600;font-size:14px;color:#7a7465}
 [data-ph]:empty::before{content:attr(data-ph);color:#9a9a9a;font-weight:500}
 .mast [data-ph]:empty::before{color:rgba(255,255,255,.6)}
-${furnitureCss(t)}${isRuled(t) ? ruledCss(t) : ""}
+${furnitureCss(t)}${isRuled(t) ? ruledCss(t) : ""}${typesetCss(t)}
 ${t.css_extra}`;
+}
+
+/** The opt-in typography (Tamil breaks, justification, headline fit, header band). Empty for a template without those fields. */
+function typesetCss(t: Template): string {
+  let css = "";
+  // headlines, decks, kickers and bylines break between words only; .hb (set by domTypeset) allows the syllable breaks when a word cannot fit
+  if (t.body.breaks) css += `\n.nw{white-space:nowrap}\n.head wbr,.sub wbr,.kicker wbr,.byline wbr{display:none}\n.head.hb wbr,.sub.hb wbr,.kicker.hb wbr{display:inline}`;
+  if (t.body.justify_mode) css += `\n.body{text-align:justify}\n.body .ln{white-space:nowrap}`;
+  if (t.headline_fit) css += `\n.head[data-fit]{overflow-wrap:normal}`;
+  if (t.header_band)
+    css += `\n.strip.band>*{flex:0 1 auto;white-space:nowrap}\n.strip.band .pname{font-weight:700;margin-right:auto}\n.strip.band .sec{margin-right:auto}\n.strip.band.odd .pname{order:1}.strip.band.odd .sec{order:2}.strip.band.odd span:nth-of-type(2){order:3}.strip.band.odd .folio{order:4}` +
+      `\n.strip.band.even .folio{order:1}.strip.band.even span:nth-of-type(2){order:2}.strip.band.even .sec{order:3;margin-left:auto}.strip.band.even .pname{order:4;margin-right:0}`;
+  return css ? `\n/* ---------- opt-in typography ---------- */${css}\n` : "";
 }
 
 /**

@@ -1,0 +1,228 @@
+{
+  "id": "front_a",
+  "set": "ta-broadsheet-standard",
+  "name": "Tamil broadsheet, standard (front_a)",
+  "demo_default": true,
+  "notice": "DEMO DEFAULT Tamil broadsheet profile built from measurements only (grid, sizes). Not any client's template; trim size 330 x 526 mm is unconfirmed.",
+  "role": "front",
+  "lang": "ta",
+  "max_stories": 6,
+  "size": {
+    "id": "ta-330x526",
+    "w_mm": 330,
+    "h_mm": 526
+  },
+  "canvas_px": 1320,
+  "pad": {
+    "top": 36.0,
+    "right": 21.8,
+    "bottom": 56.0,
+    "left": 21.8
+  },
+  "columns": 8,
+  "gap": {
+    "row_px": 8.0,
+    "col_px": 10.0
+  },
+  "body": {
+    "default_px": 12.7,
+    "start_px": 12.7,
+    "min_px": 12.0,
+    "max_px": 14.11,
+    "step_px": 0.1,
+    "line_height": 1.0833,
+    "col_gap_px": 10.0,
+    "span_per_col": 1,
+    "grid_text_cols": true,
+    "breaks": "tamil",
+    "justify_mode": "word",
+    "letter_cap_em": 0.08,
+    "photo_grow": true
+  },
+  "furniture": {
+    "masthead": "தென்பொதிகை",
+    "tagline": "மாதிரி இதழ் · டெமோ",
+    "strip": [
+      "டெமோ பதிப்பு",
+      "24.11.2026",
+      "8 பக்கங்கள்"
+    ],
+    "page_label": "பக்கம்",
+    "city": "மாதிரிப் பதிப்பு"
+  },
+  "header_band": true,
+  "headline_fit": {
+    "banner_front": {
+      "lines": [
+        1,
+        2
+      ],
+      "min_pt": 72,
+      "max_pt": 144
+    },
+    "lead": {
+      "lines": [
+        1,
+        2
+      ],
+      "min_pt": 32,
+      "max_pt": 48
+    },
+    "story": {
+      "lines": [
+        1,
+        2,
+        3
+      ],
+      "min_pt": 24,
+      "max_pt": 40
+    },
+    "brief": {
+      "lines": [
+        1,
+        2
+      ],
+      "min_pt": 14,
+      "max_pt": 20
+    }
+  },
+  "fonts": {
+    "body": "\"Noto Serif Tamil\",serif",
+    "head": "\"Noto Serif Tamil\",serif",
+    "faces": [
+      {
+        "family": "Noto Serif Tamil",
+        "src": "noto-serif-tamil/NotoSerifTamil[wdth,wght].ttf",
+        "weight": "100 900",
+        "stretch": "62.5% 100%"
+      },
+      {
+        "family": "Anek Tamil",
+        "src": "anek-tamil/AnekTamil[wdth,wght].ttf",
+        "weight": "100 800",
+        "stretch": "75% 125%"
+      }
+    ]
+  },
+  "colors": {
+    "ink": "#141414",
+    "red": "#c1121f",
+    "blue": "#12357a",
+    "rule": "#1a1a1a",
+    "paper": "#fbfaf6",
+    "mast": "#c1121f"
+  },
+  "masthead_px": {
+    "name": 96,
+    "tag": 18
+  },
+  "styles": {
+    "head": "Story-head",
+    "sub": "Story-sub-head",
+    "body": "Story-body"
+  },
+  "idml": {
+    "font_styles": {
+      "Masthead": "ExtraBold",
+      "Strip": "Bold",
+      "Story-kicker": "SemiBold",
+      "Story-head": "ExtraCondensed Black",
+      "Story-sub-head": "Bold",
+      "Story-body": "Regular"
+    }
+  },
+  "section_order": [
+    "முதல் பக்கம்",
+    "தமிழ்நாடு",
+    "சென்னை",
+    "இந்தியா",
+    "உலகம்",
+    "வணிகம்",
+    "விளையாட்டு",
+    "சினிமா"
+  ],
+  "date_format": {
+    "locale": "ta",
+    "pattern": "{dd}.{mm}.{year}"
+  },
+  "finish": {
+    "ruled": true,
+    "hair_px": 1,
+    "heavy_px": 3,
+    "jump_to": "தொடர்ச்சி: பக்கம் {n}",
+    "jump_from": "பக்கம் {n}-இன் தொடர்ச்சி"
+  },
+  "slots": [
+    {
+      "id": "story_col_span-6-1",
+      "span": 8,
+      "cols": 8,
+      "kind": "story",
+      "words_min": 0,
+      "words_max": 9999,
+      "image": true,
+      "tier": 1,
+      "ratio": 2.0,
+      "min_span": 8
+    },
+    {
+      "id": "story_col_span-4-2",
+      "span": 4,
+      "cols": 4,
+      "kind": "story",
+      "words_min": 0,
+      "words_max": 9999,
+      "image": true,
+      "tier": 2,
+      "ratio": 1.7
+    },
+    {
+      "id": "story_col_span-2-3",
+      "span": 2,
+      "cols": 2,
+      "kind": "story",
+      "words_min": 0,
+      "words_max": 9999,
+      "image": true,
+      "tier": 3,
+      "ratio": 1.5
+    },
+    {
+      "id": "sidebar",
+      "span": 2,
+      "cols": 2,
+      "kind": "side",
+      "words_min": 0,
+      "words_max": 140,
+      "image": false
+    },
+    {
+      "id": "feature-1",
+      "span": 6,
+      "cols": 6,
+      "kind": "feature",
+      "words_min": 150,
+      "words_max": 9999,
+      "image": true
+    },
+    {
+      "id": "editorial",
+      "span": 8,
+      "cols": 8,
+      "kind": "edit",
+      "words_min": 100,
+      "words_max": 9999,
+      "image": false
+    },
+    {
+      "id": "adverts-1",
+      "span": 8,
+      "cols": 1,
+      "kind": "ad",
+      "words_min": 0,
+      "words_max": 0,
+      "image": true
+    }
+  ],
+  "css_extra": "\n/* ---- Tamil broadsheet, standard (330 x 526 mm, 8 columns of 37.7 mm). One CSS for editor, server PDF and e-paper. ---- */\n.page,.page *{letter-spacing:0;font-synthesis:none}\n.page{font-weight:400;font-stretch:100%;font-variation-settings:\"wght\" 400,\"wdth\" 100;font-kerning:normal;font-variant-ligatures:common-ligatures;font-feature-settings:\"ccmp\" 1,\"locl\" 1,\"kern\" 1,\"liga\" 1;text-rendering:geometricPrecision}\n.mast{padding:8.0px 16.0px 6.0px;margin-bottom:4.0px}\n.mast .name{font-family:\"Anek Tamil\",\"Noto Serif Tamil\",sans-serif;font-weight:800;font-stretch:100%;font-variation-settings:\"wght\" 800,\"wdth\" 100;line-height:1.2;letter-spacing:0}\n.mast .tag,.strip{line-height:1.5;font-weight:700;font-variation-settings:\"wght\" 700,\"wdth\" 100}\n.ruled .strip{font-size:12.7px;padding:2.4px 2px;margin:0 0 10.0px}\n.ruled .strip.inner{box-sizing:border-box;height:48.0px;align-items:center;gap:12.0px;font-size:14.11px;margin:0 0 10.0px}\n.ruled .strip.inner .sec{font-family:\"Anek Tamil\",\"Noto Serif Tamil\",sans-serif;font-weight:650;font-stretch:100%;font-variation-settings:\"wght\" 650,\"wdth\" 100;font-size:21.17px;line-height:1.5;text-transform:none}\n.ruled .strip.inner .folio{font-family:\"Anek Tamil\",\"Noto Serif Tamil\",sans-serif;font-weight:650;font-stretch:100%;font-variation-settings:\"wght\" 650,\"wdth\" 100;font-size:21.17px;line-height:1.5;padding:0 8.0px}\n.grid{row-gap:8.0px}\n.ruled .story{padding-top:4.8px;border-top-color:#77736a}\n.ruled .story.lead{border-top-color:var(--rule);border-top-width:3px}\n.head{font-family:\"Noto Serif Tamil\",serif;font-weight:900;font-stretch:62.5%;font-variation-settings:\"wght\" 900,\"wdth\" 62.5;line-height:1.2;margin:0 0 4.8px;color:var(--ink)}\n.ruled .head{color:var(--ink)}\n.ruled .kicker{font-family:\"Anek Tamil\",\"Noto Serif Tamil\",sans-serif;font-weight:650;font-stretch:100%;font-variation-settings:\"wght\" 650,\"wdth\" 100;font-size:23.99px;line-height:1.35;margin:0 0 3.2px;padding:0 0 1.2px;border-bottom:1px solid #b9b4a8;text-transform:none}\n.ruled .sub{font-weight:650;font-variation-settings:\"wght\" 650,\"wdth\" 90;font-stretch:90%;font-size:min(calc(19.76px + (var(--span,2) - 2) * 0.56px),22.58px);line-height:1.32;margin:0 0 5.6px;padding:0}\n.byline{font-size:11.99px;line-height:1.4;margin:0 0 4.0px}\n.ruled .byline{font-size:11.99px;margin:0 0 4.8px;padding-top:2.0px;text-transform:none}\n.fig{margin:0 0 8.0px}\n.fig.has-cap{margin-bottom:3.2px}\n.cap{font-size:10.58px;line-height:1.4;margin:0 0 6.4px}\n.cap .credit{font-size:8.47px;line-height:1.4}\n.jump{font-size:11.29px}\n.body p{margin:0}\n.body p+p{text-indent:14.0px}\n.ruled .b-brief{padding:8.0px}\n.ruled .b-panel{padding:8.0px}\n.k-side{padding:8.0px}\n.k-feature .head,.k-side .head{color:var(--ink)}\n.k-edit{padding:8.0px}\n.ruled .body{column-rule:0 none}\n.ruled .story:not(.rs)::before{background:#8d887d}\n"
+}

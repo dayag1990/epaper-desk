@@ -6,6 +6,7 @@ import { ApiError, notFound } from "../errors.js";
 import { enqueue } from "../lib/enqueue.js";
 import { templateSet, templateSets } from "../lib/templates.js";
 import { publishEvent } from "../events.js";
+import { withJustifyMode } from "@epaper/layout";
 import type { App } from "./types.js";
 
 const Id = z.object({ id: z.string().uuid() });
@@ -85,10 +86,11 @@ export function editionRoutes(app: App) {
     const ed = await prisma.edition.findFirst({ where: { id: req.params.id, paper_id: p.paper_id } });
     if (!ed) throw notFound("That edition");
     const pages = await prisma.page.findMany({ where: { edition_id: ed.id, deleted_at: null }, orderBy: { no: "asc" } });
+    const paper = await prisma.paper.findFirst({ where: { id: p.paper_id } });
     return {
       id: ed.id, name: ed.name || `Edition ${day(ed.date)}`, date: day(ed.date), status: ed.status, rev: ed.rev, template_set: ed.template_set,
       pages: await Promise.all(pages.map(pageView)),
-      templates: templateSet(ed.template_set) ?? [],
+      templates: withJustifyMode(templateSet(ed.template_set) ?? [], paper?.justify_mode),
       articles: await articlesForEditor(p.paper_id),
     };
   });

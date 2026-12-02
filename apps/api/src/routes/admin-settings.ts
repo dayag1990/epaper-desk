@@ -8,7 +8,7 @@ import type { App } from "./types.js";
 /** Paper settings and the AI switch. Everything is scoped by the signed-in paper. */
 export function adminSettingsRoutes(app: App) {
   const view = (p: any) => ({
-    id: p.id, slug: p.slug, name: p.name, lang: p.lang, script: p.script, page_w_mm: p.page_w_mm, page_h_mm: p.page_h_mm, tz: p.tz, domain: p.domain ?? null,
+    id: p.id, slug: p.slug, name: p.name, lang: p.lang, script: p.script, page_w_mm: p.page_w_mm, page_h_mm: p.page_h_mm, tz: p.tz, domain: p.domain ?? null, justify_mode: p.justify_mode ?? null,
     ai: aiState(p.ai_enabled),
   });
   const aiState = (enabled: boolean) => {
@@ -29,6 +29,7 @@ export function adminSettingsRoutes(app: App) {
       name: z.string().min(1).max(120).optional(), lang: z.string().min(2).max(12).optional(), script: z.string().min(2).max(12).optional(),
       page_w_mm: z.number().int().min(100).max(1000).optional(), page_h_mm: z.number().int().min(100).max(1500).optional(),
       tz: z.string().min(1).max(64).optional(), domain: z.string().max(253).nullable().optional(),
+      justify_mode: z.enum(["word", "inter-character"]).nullable().optional(), // null = as the template says
     }) },
     preHandler: requireRole("owner"),
   }, async (req) => {

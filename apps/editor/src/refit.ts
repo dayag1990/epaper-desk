@@ -1,5 +1,5 @@
 import type { PageDoc } from "@epaper/core";
-import { domFill, domFrames, fitBodySize, fitLabel, fitState, lowResCheck, pxToPt, round, type FitState, type Template } from "./layout";
+import { domFill, domFrames, domTypeset, fitBodySize, fitStart, needsTypeset, ptToPx, fitLabel, fitState, lowResCheck, pxToPt, round, type FitState, type Template } from "./layout";
 
 /** Stable signature of a doc for "did anything the reader can see change?" (ignores server rev, status and the fitted text size). */
 export function docSig(d: PageDoc): string {
@@ -35,9 +35,15 @@ export interface Meter {
  * Measure + fit the page that is in the DOM right now (the editor keeps exactly one `.page` mounted).
  * Same loop the server runs: start at the template's start size, step down until it fits or hits the minimum.
  */
-export function refitDom(doc: PageDoc, t: Template): Meter {
+export function refitDom(doc: PageDoc, t: Template, editing: string | null = null): Meter {
+  // opt-in typography: headlines are fitted and frozen lines taken apart before measuring (the server does the same)
+  const typeset = needsTypeset(t);
+  if (typeset) domTypeset({ justify: false });
   const args = { padTB: t.pad.top + t.pad.bottom, canvas: t.canvas_px, wmm: doc.page.w_mm, hmm: doc.page.h_mm };
-  const r = fitBodySize((px) => domFill({ ...args, fsPx: px }), { start: Math.min(t.body.start_px, t.body.max_px), min: t.body.min_px, step: t.body.step_px });
+  const start = fitStart(round(ptToPx(doc.page.body_pt, t), 2), t.body);
+  const r = fitBodySize((px) => domFill({ ...args, fsPx: px }), { start, min: t.body.min_px, step: t.body.step_px });
+  // justified lines are frozen at the final size; the story being typed in stays plain (same breaks, same heights)
+  if (typeset) domTypeset({ justify: true, skip: editing });
   const pct = Math.round(r.fill * 100);
   const pt = round(pxToPt(r.px, t), 3);
   const low: string[] = [];

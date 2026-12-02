@@ -52,3 +52,14 @@ export function matchPage(lines: readonly DomLine[], ws: readonly PdfWord[], k: 
   }
   return { matched: m.map((c) => ({ line: c.line, pdf: c.got.sort((a, b) => a.x0 - b.x0).map((w) => w.text).join(" "), words: c.got.length })), stray };
 }
+
+/**
+ * Of the lines that start with a pulli consonant: those that are NOT simply a source word that itself opens with one (a loanword
+ * such as ட்ரோம்சோ may start a line; a break must never put a pulli consonant there).
+ */
+export function brokenPulliLines(lines: readonly DomLine[], texts: readonly string[], starts: (s: string) => boolean): { broken: DomLine[]; wordInitial: DomLine[] } {
+  const words = new Set(texts.join(" ").split(/\s+/).filter((w) => w && starts(w)));
+  const hit = lines.filter((l) => starts(l.text));
+  const own = (l: DomLine) => words.has(l.first);
+  return { broken: hit.filter((l) => !own(l)), wordInitial: hit.filter(own) };
+}

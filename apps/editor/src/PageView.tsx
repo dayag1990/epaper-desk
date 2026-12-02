@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PageDoc } from "@epaper/core";
 import type { Article } from "@epaper/core";
-import { domReady, renderPage, type Template } from "./layout";
+import { domReady, domTypeset, needsTypeset, renderPage, type Template } from "./layout";
+import { remark } from "./remark";
 import { fontBase } from "./config";
 import { docSig, refitDom, type Meter } from "./refit";
 import { BLOCK_LABELS, applyText, type StylePatch, type TextSnapshot } from "./tools";
@@ -163,7 +164,7 @@ export function PageView(p: PageViewProps) {
       await domReady();
       const q = props.current;
       if (!host.current?.querySelector(".page")) return;
-      q.onMeter(refitDom(docRef.current, q.template));
+      q.onMeter(refitDom(docRef.current, q.template, editScope.current?.dataset.item ?? null));
       updateBox();
     });
   };
@@ -179,6 +180,8 @@ export function PageView(p: PageViewProps) {
       scope.querySelectorAll<HTMLElement>("[data-noedit]").forEach((n) => n.setAttribute("contenteditable", "false"));
       editScope.current = scope;
       setEditing(true);
+      // frozen justified lines are taken apart in the story being edited (same breaks), before the caret goes in
+      if (needsTypeset(props.current.template)) domTypeset({ skip: scope.dataset.item ?? null });
     }
     const f = field && fields.includes(field) ? field : fields.find((x) => x.classList.contains("head")) ?? fields[0]!;
     f.focus({ preventScroll: true });
@@ -200,8 +203,25 @@ export function PageView(p: PageViewProps) {
     editScope.current = null;
     setEditing(false);
     getSelection()?.removeAllRanges();
+    if (needsTypeset(props.current.template) || props.current.template.body.breaks) { remarkScope(sc); measure(); }
     if (focusBlock && sc.matches(".story")) sc.focus({ preventScroll: true });
     else (document.activeElement as HTMLElement | null)?.blur?.();
+  };
+
+  /** Tamil break points of one edited field, or of every field of a block, rebuilt from its text. */
+  const remarkScope = (el: HTMLElement) => {
+    if (props.current.template.body.breaks !== "tamil" || !el.matches(".story, .story *")) return;
+    (el.matches(FIELD) ? [el] : Array.from(el.querySelectorAll<HTMLElement>(FIELD))).forEach(remark);
+  };
+  const typed = (target: EventTarget | null) => {
+    const field = (target as HTMLElement | null)?.closest?.<HTMLElement>(FIELD);
+    if (field) remarkScope(field);
+    const nd = applyText(docRef.current, readText(host.current!));
+    if (nd === docRef.current) return;
+    const key = `text:${(document.activeElement as HTMLElement | null)?.closest?.(".story")?.getAttribute("data-item") ?? "furniture"}:${document.activeElement?.className ?? ""}`;
+    sigRef.current = `${docSig(nd)}#${props.current.template.id}#${props.current.editable}#${imgKey}`;
+    p.onEdit(nd, key);
+    measure(); // refit trigger: every edit re-measures and re-fits the page
   };
 
   const imgKey = p.articles.map((a) => a.images.map((i) => i.asset_id + i.src).join(",")).join("|");
@@ -417,14 +437,9 @@ export function PageView(p: PageViewProps) {
           enterEdit(sc, (e.target as HTMLElement).closest<HTMLElement>(FIELD), { x: e.clientX, y: e.clientY });
         }}
         onFocus={(e) => { const st = storyOf(e.target); if (st && st.dataset.item !== props.current.selected) p.onSelect(st.dataset.item!); }}
-        onInput={() => {
-          const nd = applyText(docRef.current, readText(host.current!));
-          if (nd === docRef.current) return;
-          const key = `text:${(document.activeElement as HTMLElement | null)?.closest?.(".story")?.getAttribute("data-item") ?? "furniture"}:${document.activeElement?.className ?? ""}`;
-          sigRef.current = `${docSig(nd)}#${props.current.template.id}#${props.current.editable}#${imgKey}`;
-          p.onEdit(nd, key);
-          measure(); // refit trigger: every edit re-measures and re-fits the page
-        }}
+        // never rebuild the markup while an input method is composing (Tamil keyboards): wait for the composed text
+        onInput={(e) => typed((e.nativeEvent as InputEvent).isComposing ? null : e.target)}
+        onCompositionEnd={(e) => typed(e.target)}
         onKeyDown={onKeyDown}
         onPaste={(e) => {
           e.preventDefault();

@@ -1,11 +1,14 @@
 import { chromium, type Browser, type Page } from "playwright";
 import { LayoutSnapshotSchema, type Article, type LayoutSnapshot, type PageDoc } from "@epaper/core";
-import { domFill, domFrames, domHoles, domLines, domReady, domSpaceStats, type DomLine, type RawFrame, type SpaceStat } from "./dom.js";
-import { fitBodySizeAsync, lowResCheck, type FitResult } from "./fit.js";
+import { domFill, domFrames, domHoles, domLines, domReady, domSpaceStats, domTypeset, type DomLine, type RawFrame, type SpaceStat, type TypesetReport } from "./dom.js";
+import { fitBodySizeAsync, fitStart, lowResCheck, type FitResult } from "./fit.js";
 import { renderDocument, renderPage, type RenderOptions } from "./render.js";
 import { SERVER_FONT_BASE, installFonts } from "./fonts.js";
-import type { Template } from "./template.js";
+import { needsTypeset, type Template } from "./template.js";
 import { pxToPt, round, storedBodyPx } from "./units.js";
+
+/** Photo ratio (width / height) limits of balancePhotos(): never a tower, never a thin strip. */
+const MIN_RATIO = 1.0, LEAD_MIN_RATIO = 1.5, MAX_RATIO = 3.8;
 
 export interface LowResWarning {
   item: string;
@@ -62,10 +65,23 @@ export class LayoutEngine {
     const r = renderPage(doc, t, articles, { fontBase: SERVER_FONT_BASE, ...opts });
     await this.page.setContent(renderDocument([r], `page ${doc.page.no}`), { waitUntil: "load" });
     await this.page.evaluate(domReady);
+    // headline copy-fit before anything is measured; justified lines are frozen only after the size is settled (finish())
+    this.typeset = needsTypeset(t);
+    this.justify = t.body.justify_mode === "inter-character";
+    this.lastTypeset = this.typeset ? await this.page.evaluate(domTypeset, { justify: false }) : null;
+  }
+  private typeset = false;
+  private justify = false;
+  /** What domTypeset did on the page loaded last (null for a template without the opt-in typography). */
+  lastTypeset: TypesetReport | null = null;
+  /** Freeze and space the justified lines (inter-character mode). Does not move a line break or change a height. */
+  private async finish(): Promise<void> {
+    if (this.justify) this.lastTypeset = await this.page.evaluate(domTypeset, { justify: true });
   }
 
   /** Every line of text of the page loaded last, as broken at editor zoom `zoom` (a transform: it must not matter). */
   async lines(zoom = 1): Promise<DomLine[]> {
+    await this.finish();
     await this.page.evaluate((z) => document.querySelector<HTMLElement>(".page")!.style.setProperty("--z", String(z)), zoom);
     return this.page.evaluate(domLines);
   }
@@ -96,6 +112,8 @@ export class LayoutEngine {
   }
 
   private async fillAt(doc: PageDoc, t: Template, px?: number): Promise<number> {
+    // frozen lines belong to one body size: take them apart before the size changes
+    if (px != null && this.justify) await this.page.evaluate(domTypeset, { justify: false });
     return this.page.evaluate(domFill, { ...fillArgs(doc, t), fsPx: px });
   }
 
@@ -114,7 +132,7 @@ export class LayoutEngine {
   async fit(doc: PageDoc, t: Template, articles: readonly Article[] = [], opts: FitOptions = {}): Promise<FitReport> {
     let cur = doc;
     await this.load(cur, t, articles);
-    const params = { start: Math.min(t.body.start_px, t.body.max_px), min: t.body.min_px, step: t.body.step_px };
+    const params = { start: fitStart(storedBodyPx(doc.page.body_pt, t), t.body), min: t.body.min_px, step: t.body.step_px };
     const loop = (): Promise<FitResult> => fitBodySizeAsync((px) => this.fillAt(cur, t, px), params);
     let res = await loop();
     let squeeze = opts.imageSqueeze ?? 0;
@@ -128,6 +146,52 @@ export class LayoutEngine {
       res = await loop();
     }
     return this.report(cur, t, res.fill, res.px, res.steps);
+  }
+
+  /**
+   * Photos as the page's elastic (templates with body.photo_grow), tried before the body size is moved. Text height does not
+   * depend on a photo's ratio, so from one measurement every row gets a target height T and each photo the height that brings
+   * its story to T: the stories of a row come out level (fewer holes). T moves between the most compact and the tallest
+   * arrangement until the page comes as close under `goal` as it can AT THE START SIZE. Returns the page with those ratios.
+   */
+  async balancePhotos(doc: PageDoc, t: Template, articles: readonly Article[] = [], goal = 0.975): Promise<PageDoc> {
+    if (!doc.items.some((i) => i.image && i.kind !== "ad")) return doc;
+    await this.load(doc, t, articles);
+    const px = Math.min(t.body.start_px, t.body.max_px);
+    await this.fillAt(doc, t, px);
+    const stories = await this.page.evaluate(() => {
+      const page = document.querySelector<HTMLElement>(".page")!;
+      const k = page.getBoundingClientRect().width / page.offsetWidth;
+      return Array.from(page.querySelectorAll<HTMLElement>(".story")).filter((s) => s.dataset.kind !== "ad").map((s) => {
+        const r = s.getBoundingClientRect(), last = s.lastElementChild!.getBoundingClientRect();
+        const fig = s.querySelector<HTMLElement>(":scope > .fig");
+        const f = fig?.getBoundingClientRect();
+        return { id: s.dataset.item!, lead: s.classList.contains("lead"), top: Math.round(r.top / k), need: (last.bottom - r.top) / k, w: f ? f.width / k : 0, h: f ? f.height / k : 0 };
+      });
+    });
+    const rows = new Map<number, typeof stories>();
+    for (const s of stories) rows.set(s.top, [...(rows.get(s.top) ?? []), s]);
+    const range = (s: (typeof stories)[number]) => (s.w ? { lo: s.need - s.h + s.w / MAX_RATIO, hi: s.need - s.h + s.w / (s.lead ? LEAD_MIN_RATIO : MIN_RATIO) } : { lo: s.need, hi: s.need });
+    const at = (p: number): PageDoc => {
+      const ratio = new Map<string, number>();
+      for (const row of rows.values()) {
+        const lo = Math.max(...row.map((s) => range(s).lo));
+        const hi = Math.max(lo, ...row.map((s) => (s.w ? range(s).hi : 0)));
+        const T = lo + p * (hi - lo);
+        for (const s of row) if (s.w) ratio.set(s.id, round(Math.min(MAX_RATIO, Math.max(s.lead ? LEAD_MIN_RATIO : MIN_RATIO, s.w / Math.max(1, T - (s.need - s.h)))), 2));
+      }
+      return { ...doc, items: doc.items.map((i) => (i.image && ratio.has(i.id) ? { ...i, image: { ...i.image, ratio: ratio.get(i.id)! } } : i)) };
+    };
+    const fill = async (p: number) => {
+      const ratios = at(p).items.filter((i) => i.image).map((i) => [i.id, i.image!.ratio] as const);
+      await this.page.evaluate((rs) => rs.forEach(([id, r]) => document.querySelector<HTMLElement>(`.story[data-item="${id}"]`)?.style.setProperty("--ar", String(r))), ratios);
+      return this.fillAt(doc, t);
+    };
+    if ((await fill(1)) <= goal) return at(1);
+    if ((await fill(0)) > goal) return at(0);
+    let lo = 0, hi = 1; // fill rises with p: the largest p at or under the goal
+    for (let n = 0; n < 9; n++) { const m = (lo + hi) / 2; if ((await fill(m)) <= goal) lo = m; else hi = m; }
+    return at(lo);
   }
 
   /**
@@ -160,6 +224,7 @@ export class LayoutEngine {
   }
 
   private async report(doc: PageDoc, t: Template, fill: number, px: number, steps: number): Promise<FitReport> {
+    await this.finish();
     const pct = Math.round(fill * 100);
     const raw = await this.page.evaluate(domFrames);
     const hole_pct = round((await this.page.evaluate(domHoles)) * 100, 1);
@@ -187,6 +252,7 @@ export class LayoutEngine {
   /** Screenshot one page (PNG), for the editor-vs-headless comparison. */
   async screenshot(doc: PageDoc, t: Template, articles: readonly Article[] = []): Promise<Buffer> {
     await this.load(doc, t, articles);
+    await this.finish();
     return (await this.page.locator(".page").screenshot()) as Buffer;
   }
 
@@ -196,6 +262,7 @@ export class LayoutEngine {
     for (const { doc, template: t } of docs) {
       await this.load(doc, t, articles);
       const fill = await this.fillAt(doc, t);
+      await this.finish();
       const raw = await this.page.evaluate(domFrames);
       const mm = (v: number) => round(v * doc.page.w_mm, 2);
       const pxMm = (px: number) => (px * doc.page.w_mm) / raw.pageW;

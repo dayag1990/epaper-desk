@@ -13,6 +13,15 @@ export interface FitResult {
 }
 
 /**
+ * Where the fit loop starts. Normally the template's start size. A template with body.photo_grow keeps a size auto-plan grew
+ * (stored on the page) as long as it still fits, so opening or re-measuring a planned page does not shrink it back.
+ */
+export function fitStart(storedPx: number, body: { start_px: number; max_px: number; photo_grow?: boolean }): number {
+  const base = Math.min(body.start_px, body.max_px);
+  return body.photo_grow ? Math.min(body.max_px, Math.max(base, storedPx)) : base;
+}
+
+/**
  * Prototype autoFit(): start at `start` px, step down while the page overflows and size > min.
  * Terminates: size falls by `step` each pass and stops at `min`.
  */

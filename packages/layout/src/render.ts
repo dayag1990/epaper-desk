@@ -2,11 +2,15 @@ import type { Article, PageDoc, PageItem } from "@epaper/core";
 import { packSpans } from "./pack.js";
 import { splitCaption } from "./caption.js";
 import { paperCss } from "./css.js";
-import { colsForSpan, dropcapAllowed, firstGrapheme, isRuled, type Template } from "./template.js";
-import { round, storedBodyPx } from "./units.js";
+import { colsForSpan, dropcapAllowed, firstGrapheme, isRuled, needsTypeset, type HeadlineLevel, type Template } from "./template.js";
+import { ptToPx, round, storedBodyPx } from "./units.js";
+import { tamilHtmlText } from "./tamil.js";
 
 export const esc = (s: unknown): string =>
   String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** Story text as HTML: plain escaping, or with the break points of the template's script (opt-in, see tamil.ts). */
+export const textHtml = (s: string, t?: Pick<Template, "body">): string => (t?.body.breaks === "tamil" ? tamilHtmlText(String(s)) : esc(s));
 
 export interface RenderOptions {
   /** Editor mode: contenteditable + placeholders. Print/server mode (default) renders no editing aids. */
@@ -51,14 +55,14 @@ const imageSrc = (item: PageItem, articles: readonly Article[]): string | null =
  * of the SAME line ("Photo: Jane Doe, CC BY 4.0, Wikimedia Commons"). It comes from the article, so a re-sync keeps it.
  * Empty when the article has neither; an ad never has one.
  */
-export function captionHtml(item: PageItem, articles: readonly Article[]): string {
+export function captionHtml(item: PageItem, articles: readonly Article[], t?: Pick<Template, "body">): string {
   if (item.kind === "ad") return "";
   const im = articleImage(item, articles);
   if (!im) return "";
   const { text, credit } = splitCaption(im.caption, im.credit);
   if (!text && !credit) return "";
-  const cr = credit ? `<span class="credit">${text ? "· " : ""}${esc(credit)}</span>` : "";
-  return `<div class="cap" data-asset="${esc(item.image!.asset_id)}">${text ? esc(text) + (credit ? " " : "") : ""}${cr}</div>`;
+  const cr = credit ? `<span class="credit">${text ? "· " : ""}${textHtml(credit, t)}</span>` : "";
+  return `<div class="cap" data-asset="${esc(item.image!.asset_id)}">${text ? textHtml(text, t) + (credit ? " " : "") : ""}${cr}</div>`;
 }
 
 function figHtml(item: PageItem, src: string | null, isAd: boolean, editable: boolean): string {
@@ -106,7 +110,30 @@ const jumpLine = (j: NonNullable<PageItem["jump"]>, t: Template): string => {
   return j.page != null ? tpl.replace("{n}", String(j.page)) : j.role === "to" ? "Continued on the next page" : "Continued from the previous page";
 };
 
-interface StoryCtx { lead: boolean; rowStart: boolean }
+/**
+ * The headline levels a story may use, best first (a headline that cannot fit its level at the smallest size steps down):
+ * the front page lead is the banner, an inner page lead is "lead", a boxed brief / sidebar / one-column story is "brief".
+ */
+export function headlineLevels(item: Pick<PageItem, "kind" | "block">, span: number, cx: { lead: boolean; front: boolean }): ("banner_front" | "lead" | "story" | "brief")[] {
+  if (item.block === "brief" || item.kind === "side" || span <= 1) return ["brief"];
+  if (cx.lead) return cx.front ? ["banner_front", "lead", "story", "brief"] : ["lead", "story", "brief"];
+  return ["story", "brief"];
+}
+/** data-fit for domTypeset: [minPx, maxPx, lines[]] per level. The item's headline scale (editor +/-, compact pages) moves the upper limit. */
+function fitAttr(item: PageItem, span: number, t: Template, cx: StoryCtx): { attr: string; px: number } | null {
+  const f = t.headline_fit;
+  if (!f || item.block === "quote") return null;
+  const hs = item.hs ?? 1;
+  const chain = headlineLevels(item, span, cx).map((k) => {
+    const l: HeadlineLevel = f[k];
+    const min = round(ptToPx(l.min_pt, t), 2);
+    return [min, round(Math.max(min, ptToPx(l.max_pt, t) * hs), 2), l.lines, k] as const;
+  });
+  return { attr: ` data-fit="${esc(JSON.stringify(chain))}"`, px: chain[0]![0] };
+}
+
+export const DECK_MIN_PT = 11;
+interface StoryCtx { lead: boolean; rowStart: boolean; front: boolean }
 function storyHtml(item: PageItem, span: number, articles: readonly Article[], t: Template, editable: boolean, cx: StoryCtx): string {
   const kind = item.kind;
   const ed = editable ? ` contenteditable="true" spellcheck="false"` : "";
@@ -129,25 +156,29 @@ function storyHtml(item: PageItem, span: number, articles: readonly Article[], t
   const st = item.styles ?? { head: t.styles.head, sub: t.styles.sub, body: t.styles.body };
   const parts: string[] = [];
   if (item.jump?.role === "from") parts.push(`<div class="jump from">${esc(jumpLine(item.jump, t))}</div>`);
-  if (tx.kicker) parts.push(`<div class="kicker"${ed}${ph("Label")}>${esc(tx.kicker)}</div>`);
-  if (editable || tx.head) parts.push(`<h2 class="head" data-style="${esc(st.head)}"${ed}${ph("Headline")}>${esc(tx.head)}</h2>`);
-  if (editable || tx.sub) parts.push(`<div class="sub" data-style="${esc(st.sub)}"${ed}${ph("Sub-headline (optional)")}>${esc(tx.sub ?? "")}</div>`);
+  const x = (s: string) => textHtml(s, t);
+  const fit = fitAttr(item, span, t, cx);
+  if (tx.kicker) parts.push(`<div class="kicker"${ed}${ph("Label")}>${x(tx.kicker)}</div>`);
+  if (editable || tx.head) parts.push(`<h2 class="head" data-style="${esc(st.head)}"${fit ? `${fit.attr} style="font-size:${fit.px}px"` : ""}${ed}${ph("Headline")}>${x(tx.head)}</h2>`);
+  // under a fitted headline a deck is never set bigger than 0.8 of the headline (floor 11 pt): see domTypeset
+  const deck = fit ? ` data-deck-min="${round(ptToPx(DECK_MIN_PT, t), 2)}"` : "";
+  if (editable || tx.sub) parts.push(`<div class="sub" data-style="${esc(st.sub)}"${deck}${ed}${ph("Sub-headline (optional)")}>${x(tx.sub ?? "")}</div>`);
   const by = bylineText(tx.byline, t);
   const dl = datelineText(tx.dateline);
   // With a drop cap the dateline cannot run into the first line, so it joins the byline line instead.
-  if (by || (dc && dl)) parts.push(`<div class="byline"${dc && dl ? ` data-dl="${esc(dl)}"` : ""} data-style="Story-byline"${by ? ed : ""}>${esc(by)}</div>`);
+  if (by || (dc && dl)) parts.push(`<div class="byline"${dc && dl ? ` data-dl="${esc(dl)}"` : ""} data-style="Story-byline"${by ? ed : ""}>${x(by)}</div>`);
   let cutHtml = "";
   if (item.image) {
-    const cap = src ? captionHtml(item, articles) : "";
+    const cap = src ? captionHtml(item, articles, t) : "";
     if (cut) cutHtml = cutoutHtml(item, src!, cap);
     else parts.push(cap ? figHtml(item, src, false, editable).replace('class="fig"', 'class="fig has-cap"') + cap : figHtml(item, src, false, editable));
   }
   const pHtml = paras.map((p, i) => {
     if (i === 0 && dc) {
       const g = firstGrapheme(p);
-      return `<p><span class="dc">${esc(g)}</span>${esc(p.slice(g.length))}</p>`;
+      return `<p><span class="dc">${esc(g)}</span>${x(p.slice(g.length))}</p>`;
     }
-    return i === 0 && dl && !dc ? `<p data-dl="${esc(dl)}">${esc(p)}</p>` : `<p>${esc(p)}</p>`;
+    return i === 0 && dl && !dc ? `<p data-dl="${esc(dl)}">${x(p)}</p>` : `<p>${x(p)}</p>`;
   });
   parts.push(`<div class="body" data-style="${esc(st.body)}"${ed}>${cutHtml}${pHtml.join("")}</div>`);
   if (item.jump?.role === "to") parts.push(`<div class="jump to">${esc(jumpLine(item.jump, t))}</div>`);
@@ -200,22 +231,24 @@ export function renderPage(doc: PageDoc, template: Template, articles: readonly 
   // Like the prototype's view mode: empty furniture cells are not rendered (editor mode keeps them as placeholders).
   const cell = (tag: string, cls: string, text: string, ph0: string): string =>
     editable || text ? `<${tag}${cls ? ` class="${cls}"` : ""}${ed}${ph(ph0)}>${esc(text)}</${tag}>` : "";
+  const band = !!t.header_band && doc.page.no !== 1;
+  const paperName = [f.masthead || t.furniture.masthead, t.furniture.city].filter(Boolean).join(" · ");
   const head =
     doc.page.no === 1
       ? `<div class="mast">${mastName(f.masthead, t, editable)}${cell("div", "tag", f.tagline, "Tagline / website")}</div>` +
         `<div class="strip">${strip.map((s, i) => cell("span", "", s, ["EDITION · CITY", "DAY, DATE", "PAGES · PRICE"][i]!)).join("")}</div>`
-      : `<div class="strip inner">${cell("span", "sec", strip[0]!, "Section name")}${cell("span", "", strip[1]!, "DAY, DATE")}${cell("span", "folio", folio(strip[2]!, doc.page.no, t), "PAGE")}</div>`;
+      : `<div class="strip inner${band ? ` band ${doc.page.no % 2 ? "odd" : "even"}` : ""}">${band ? `<b class="pname">${esc(paperName)}</b>` : ""}${cell("span", "sec", strip[0]!, "Section name")}${cell("span", "", strip[1]!, "DAY, DATE")}${cell("span", "folio", folio(strip[2]!, doc.page.no, t), "PAGE")}</div>`;
   let col = 0;
   let leadAt = doc.items.findIndex((i) => i.kind !== "ad");
   const stories = doc.items.map((it, n) => {
     const rowStart = col === 0;
     col += spans[n]!;
     if (col >= t.columns) col = 0;
-    return storyHtml(it, spans[n]!, articles, t, editable, { lead: n === leadAt, rowStart });
+    return storyHtml(it, spans[n]!, articles, t, editable, { lead: n === leadAt, rowStart, front: doc.page.no === 1 });
   }).join("");
   const minH = Math.round((t.canvas_px * doc.page.h_mm) / doc.page.w_mm);
   const html =
-    `<div class="page${isRuled(t) ? " ruled" : ""}"${t.lang ? ` lang="${esc(t.lang)}"` : ""} data-page="${doc.page.no}" data-template="${esc(doc.page.template)}" data-fs="${bodyPx}" style="min-height:${minH}px;--fs:${bodyPx}px;--z:1">` +
+    `<div class="page${isRuled(t) ? " ruled" : ""}"${t.lang ? ` lang="${esc(t.lang)}"` : ""} data-page="${doc.page.no}" data-template="${esc(doc.page.template)}"${needsTypeset(t) ? ` data-typeset="1"` : ""}${t.body.justify_mode === "inter-character" ? ` data-justify="inter-character" data-lcap="${t.body.letter_cap_em ?? 0.08}"` : ""} data-fs="${bodyPx}" style="min-height:${minH}px;--fs:${bodyPx}px;--z:1">` +
     `<div class="sheet">${head}<div class="grid">${stories}</div></div></div>`;
   return { html, css: paperCss(t, { fontBase: opts.fontBase }), spans, bodyPx };
 }

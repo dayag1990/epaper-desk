@@ -20,5 +20,5 @@
       "@epaper/layout/src/*": ["../../packages/layout/src/*"]
     }
   },
-  "include": ["src", "mock", "tests", "e2e", "e2e-ta", "vite.config.ts", "playwright.config.ts", "playwright.ta.config.ts"]
+  "include": ["src", "mock", "tests", "e2e", "e2e-ta", "e2e-ta-profiles", "vite.config.ts", "playwright.config.ts", "playwright.ta.config.ts", "playwright.ta-profiles.config.ts"]
 }

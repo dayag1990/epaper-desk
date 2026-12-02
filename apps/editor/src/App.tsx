@@ -275,7 +275,7 @@ export function App({ store, api, cfg }: { store: EditorStore; api: Api; cfg: Ed
         </span>
         {isEditing && (
           <select aria-label="Page size" value={doc.page.size} onChange={(e) => edit(setPageSize(s.docs, pid, e.target.value), [pid])}>
-            {PAGE_SIZES.map((z) => <option key={z.id} value={z.id}>{z.label}</option>)}
+            {PAGE_SIZES.filter((z) => z.id !== "ta-330x526" || doc.page.size === z.id).map((z) => <option key={z.id} value={z.id}>{z.label}</option>)}
           </select>
         )}
         {isEditing && <button className="btn" data-testid="add-story" onClick={() => { const id = `it_${Date.now().toString(36)}`; if (edit(addStory(s.docs, pid, s.selected, id), [pid])) store.select(id); }}>Add story</button>}

@@ -4,7 +4,7 @@ import { prisma } from "../db.js";
 import { articlesForRender, edRef, loadArticles, type JobCtx } from "../ctx.js";
 import { pool } from "../pool.js";
 import { publishEvent } from "../events.js";
-import { templateSet } from "../templates.js";
+import { paperTemplates } from "../templates.js";
 import { fetchAsset } from "./assets.js";
 import type { Envelope } from "../main.js";
 
@@ -23,9 +23,9 @@ export async function editionAutoplan(e: Envelope) {
   const ed = await prisma.edition.findFirst({ where: { id: e.payload.edition_id, paper_id: e.paper_id } });
   if (!ed) return;
   try {
-    const templates = templateSet(ed.template_set);
     // the masthead is the paper's own name (papers.name), not the demo name written in the template
     const paper = await prisma.paper.findUniqueOrThrow({ where: { id: e.paper_id } });
+    const templates = paperTemplates(ed.template_set, paper);
     let articles = await loadArticles(e.paper_id, { ids: e.payload.article_ids, date: e.payload.date });
     if (!articles.length) throw new Error("There are no articles to plan. Sync a source first.");
     // make sure the pictures are in the store before laying out (idempotent)
@@ -64,7 +64,7 @@ export async function pageFit(e: Envelope) {
   const page = await prisma.page.findFirst({ where: { id: e.payload.page_id, paper_id: e.paper_id, deleted_at: null }, include: { edition: true } });
   if (!page) return;
   const doc0 = PageDocSchema.parse(page.doc);
-  const templates = templateSet(page.edition.template_set);
+  const templates = paperTemplates(page.edition.template_set, await prisma.paper.findFirst({ where: { id: e.paper_id } }));
   const tpl: Template = templates.find((t) => t.id === doc0.page.template) ?? templates.find((t) => t.id === page.template_id) ?? templates[0]!;
   const ids = doc0.items.map((i) => i.article_id).filter(Boolean) as string[];
   const articles = await articlesForRender(e.paper_id, await loadArticles(e.paper_id, { ids }));

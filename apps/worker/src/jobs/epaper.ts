@@ -2,7 +2,8 @@ import { createHmac } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { buildEdition, type EditionResult } from "@epaper/epaper";
+import { buildEdition, searchTextFromSnapshot, type EditionResult } from "@epaper/epaper";
+import { templateSet } from "../templates.js";
 import { LayoutSnapshotSchema, PageDocSchema, type Zone } from "@epaper/core";
 import { prisma } from "../db.js";
 import { publishEvent } from "../events.js";
@@ -16,7 +17,7 @@ async function withTmp<T>(fn: (dir: string) => Promise<T>): Promise<T> {
 }
 
 /** One built page -> files store (write-once) + a row (version v) + its zones. */
-async function savePage(paper_id: string, ep_edition_id: string, no: number, version: number, corrected: boolean, p: EditionResult["pages"][number], src_hash: string | null = null) {
+async function savePage(paper_id: string, ep_edition_id: string, no: number, version: number, corrected: boolean, p: EditionResult["pages"][number], src_hash: string | null = null, search: string | null = null) {
   const files = p.files;
   const img_keys: Record<string, string> = {};
   for (const name of Object.keys(files)) {
@@ -25,7 +26,7 @@ async function savePage(paper_id: string, ep_edition_id: string, no: number, ver
   }
   const pdf = await storeFile(paper_id, "epage", "pdf", await readFile(path.join(p.dir, "page.pdf")));
   const textJson = JSON.parse(await readFile(path.join(p.dir, "text.json"), "utf8")) as { lines: { text: string }[] };
-  const text = textJson.lines.map((l) => l.text).join("\n");
+  const text = search ?? textJson.lines.map((l) => l.text).join("\n");
   const row = await prisma.epPage.create({
     data: { paper_id, ep_edition_id, no, version, corrected, pdf_key: pdf.key, img_keys, img_w: p.zones.image.w, img_h: p.zones.image.h, text, zoned_by: p.zonedBy, src_hash },
   });
@@ -57,7 +58,13 @@ export async function epaperBuild(e: Envelope, job: JobCtx) {
         prisma.epZone.deleteMany({ where: { page: { ep_edition_id: ep.id } } }),
         prisma.epPage.deleteMany({ where: { ep_edition_id: ep.id } }),
       ]);
-      for (const p of r.pages) await savePage(e.paper_id, ep.id, p.page, 1, false, p);
+      // a set with its own line breaking (Tamil): the PDF splits words across lines, so search reads our own text instead
+      const set = ep.edition_id ? (await prisma.edition.findUnique({ where: { id: ep.edition_id } }))?.template_set : undefined;
+      const ownText = !!set && templateSet(set).some((t) => t.body.breaks);
+      for (const p of r.pages) {
+        const snap = ownText ? snapshot?.pages.find((x) => x.no === p.page) : undefined;
+        await savePage(e.paper_id, ep.id, p.page, 1, false, p, null, snap ? searchTextFromSnapshot(snap) : null);
+      }
       return r;
     });
     await prisma.epEdition.update({ where: { id: ep.id }, data: { status: "ready", error: null, pdf_hash: res.sha256, misses: res.misses as any } });

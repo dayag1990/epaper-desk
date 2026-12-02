@@ -62,3 +62,18 @@ export function zoneFromSnapshot(
   }
   return zones;
 }
+
+const TEXT_ROLES = new Set(["masthead", "strip", "kicker", "head", "sub", "byline", "body", "caption", "jump"]);
+/**
+ * The page's text for search, from OUR OWN layout snapshot instead of the PDF text layer: whole words (a PDF splits a Tamil word
+ * that broke across two lines, and letter-spaced text comes out letter by letter). Only for pages we laid out ourselves.
+ */
+export function searchTextFromSnapshot(page: LayoutSnapshot["pages"][number]): string {
+  const out: string[] = [];
+  for (const f of page.frames) {
+    if (!TEXT_ROLES.has(f.role)) continue;
+    if (f.role === "body") out.push(...(f.paras ?? []));
+    else if (f.text) out.push(f.text);
+  }
+  return out.join("\n").normalize("NFC");
+}
