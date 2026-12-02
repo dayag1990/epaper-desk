@@ -10,9 +10,10 @@
     "./node": { "types": "./dist/node.d.ts", "import": "./dist/node.js" },
     "./react": { "types": "./dist/react.d.ts", "import": "./dist/react.js" },
     "./theme.css": "./theme.css",
+    "./forme.css": "./forme.css",
     "./package.json": "./package.json"
   },
-  "files": ["dist", "theme.css"],
+  "files": ["dist", "theme.css", "forme.css", "fonts"],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "vitest run",

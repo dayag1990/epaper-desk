@@ -101,5 +101,10 @@ export async function articlesForRender(paper_id: string, input: Article[], opts
       uri.set(r.asset_id, `data:${mime};base64,${(await driver.get(key)).toString("base64")}`);
     } catch { /* keep the website address */ }
   }
-  return articles.map((a) => ({ ...a, images: a.images.map((i) => (uri.has(i.asset_id) ? { ...i, src: uri.get(i.asset_id)! } : i)) }));
+  // Imported stories never send the page renderer out to the web: a picture we do not hold is simply left out.
+  const imported = new Set((await prisma.source.findMany({ where: { paper_id, origin: "import" } })).map((s) => sourceRef(s.id)));
+  return articles.map((a) => ({
+    ...a,
+    images: (imported.has(a.source_id) ? a.images.filter((i) => uri.has(i.asset_id)) : a.images).map((i) => (uri.has(i.asset_id) ? { ...i, src: uri.get(i.asset_id)! } : i)),
+  }));
 }

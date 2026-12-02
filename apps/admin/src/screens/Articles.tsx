@@ -3,6 +3,7 @@ import type { ScreenProps } from "../App";
 import type { ArticleRow } from "../types";
 import { caps } from "../lib/roles";
 import { FlashBar, useAction, useConfirm, useLoad } from "../ui";
+import { RunEdition, useImports } from "./Import";
 
 function Detail({ a, api, can, onChanged }: { a: ArticleRow; api: ScreenProps["api"]; can: boolean; onChanged: () => void }) {
   const [priority, setPriority] = useState(a.priority);
@@ -40,6 +41,7 @@ function Detail({ a, api, can, onChanged }: { a: ArticleRow; api: ScreenProps["a
 
 export function Articles({ api, me }: ScreenProps) {
   const can = caps(me.role).editArticles;
+  const imports = useImports(api, caps(me.role).manageSources);
   const [q, setQ] = useState("");
   const [section, setSection] = useState("");
   const [hidden, setHidden] = useState("no");
@@ -49,6 +51,7 @@ export function Articles({ api, me }: ScreenProps) {
   return (
     <>
       <div className="head"><h2>Articles</h2></div>
+      {imports.data && <RunEdition api={api} sources={imports.data.sources} />}
       <div className="row wrap filters">
         <label className="grow">Search headlines<input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="for example: flood" /></label>
         <label>Section<select value={section} onChange={(e) => setSection(e.target.value)}><option value="">All</option>{[...new Set([section, ...sections].filter(Boolean))].map((s) => <option key={s}>{s}</option>)}</select></label>
@@ -61,7 +64,7 @@ export function Articles({ api, me }: ScreenProps) {
           <li key={a.id} className="card" data-testid="article">
             <button className="rowbtn" aria-expanded={open === a.id} onClick={() => setOpen(open === a.id ? null : a.id)}>
               <strong>{a.headline}</strong>
-              <span className="muted">{a.section} · priority {a.priority}{a.hidden ? " · hidden" : ""}</span>
+              <span className="muted">{a.section} · priority {a.priority}{a.hidden ? " · hidden" : ""}{a.summary_only ? " · summary only" : ""}</span>
             </button>
             {open === a.id && <Detail a={a} api={api} can={can} onChanged={reload} />}
           </li>

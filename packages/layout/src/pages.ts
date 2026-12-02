@@ -63,7 +63,7 @@ const words = (a: Article) => a.body.reduce((n, b) => n + b.text.split(/\s+/).fi
 /** A summary-only story (a feed that sends a line or two): it belongs in a briefs strip, never in a full story slot. */
 export const BRIEF_WORDS = 45;
 const FEATURE_WORDS = 450;
-const isBrief = (a: Article) => words(a) <= BRIEF_WORDS;
+const isBrief = (a: Article) => !!a.summary_only || words(a) <= BRIEF_WORDS;
 const isCity = (a: Article) => /^(city|sport|sports|local|community|town|metro|district)/i.test(a.section);
 const isOpinion = (a: Article) => /^(opinion|editorial|comment|column)/i.test(a.section);
 const cap = (s: string) => s.replace(/[-_]+/g, " ").replace(/^./u, (c) => c.toUpperCase());
@@ -251,7 +251,8 @@ function build(spec: PageSpec, no: number, t: Template, ads: HouseAd[], adNo: nu
     if (lead) {
       const span = rail.length ? 5 : 8;
       const it = storyItem(lead, no, ++n, span, "lead", t);
-      if (dropcapAllowed(lead.body[0]?.text ?? "", t)) it.dropcap = true;
+      // a summary-only story leads only when there is nothing longer, and then without a drop cap
+      if (!isBrief(lead) && dropcapAllowed(lead.body[0]?.text ?? "", t)) it.dropcap = true;
       add(it, "lead");
     }
     rail.forEach((a, i) => add(storyItem(a, no, ++n, lead ? 3 : 8, "brief", t, { ...(i === 0 ? { kicker: "In brief" } : {}), extra: { stack: "rail" } })));

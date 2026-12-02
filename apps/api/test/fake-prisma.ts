@@ -46,6 +46,7 @@ function table(pk: string[] | string = "id", defaults: () => Row = () => ({})) {
       const r = rows.find((x) => match(x, w)); if (!r) throw new Error("no row");
       Object.assign(r, data); return { ...r };
     },
+    async upsert({ where, create, update }: any) { const w = Object.fromEntries(Object.entries(where).flatMap(([k, v]) => (v && typeof v === "object" && !(v instanceof Date) ? Object.entries(v) : [[k, v]]))); const r = rows.find((x) => match(x, w)); if (r) { Object.assign(r, update); return { ...r }; } return t.create({ data: create }); },
     async updateMany({ where, data }: any) { const hit = rows.filter((x) => match(x, where)); hit.forEach((r) => Object.assign(r, data)); return { count: hit.length }; },
     async deleteMany({ where }: any = {}) { for (let i = rows.length - 1; i >= 0; i--) if (match(rows[i]!, where)) rows.splice(i, 1); return {}; },
   };
@@ -61,7 +62,7 @@ export function makeFake() {
     async $executeRaw(_strings: TemplateStringsArray, ...vals: any[]) { try { notes.push(JSON.parse(vals[0])); } catch { /* not an event */ } return 1; },
     paper: table(), user: table(), membership: table([]), session: table(), apiKey: table(), source: table(),
     article: table(), edition: table(), page: table(), pageVersion: table(), export: table(), epEdition: table(),
-    webhook: table(), webhookDelivery: table(), auditLog: table(), pageArticle: table([]), asset: table(),
+    webhook: table(), webhookDelivery: table(), auditLog: table("id", () => ({ at: new Date() })), file: table(), epPage: table(), epZone: table(), pageArticle: table([]), asset: table(),
     async $transaction(ops: any) { return Array.isArray(ops) ? Promise.all(ops) : ops({}); },
   };
 }

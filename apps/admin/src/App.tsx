@@ -13,6 +13,7 @@ import { People } from "./screens/People";
 import { Connections } from "./screens/Connections";
 import { Activity } from "./screens/Activity";
 import { Settings } from "./screens/Settings";
+import { Preview } from "./screens/Preview";
 
 function StatusLight({ api, ops }: { api: Api; ops: string }) {
   const [ok, setOk] = useState<boolean | null>(null);
@@ -42,14 +43,16 @@ export function App({ api }: { api: Api }) {
   if (me === "loading") return <div className="center">Loading…</div>;
   if (!me) return <div className="ep-app"><TopBar app="admin" links={links} isOwner={false} /><Login api={api} onIn={setMe} /></div>;
 
-  const screen: Screen = parseScreen(hash, me.role);
+  const preview = /^#\/preview\/([\w-]+)$/.exec(hash)?.[1];
+  const screen: Screen = preview ? "editions" : parseScreen(hash, me.role);
   const props = { api, me, onSignedOut: signedOut };
   const logout = async () => { try { await api.logout(); } catch (e) { void plainError(e); } setMe(null); location.hash = ""; };
   return (
     <div className="ep-app">
       <TopBar app="admin" links={links} isOwner={owner} feed={feed} user={{ name: me.user?.name || me.user?.email || "You", email: me.user?.email }} onSignOut={logout}>
         <strong data-testid="paper-name">{me.paper.name}</strong>
-        <StatusLight api={api} ops={links.ops} />
+        {/* the health light is for the desk owner only; on the public address /readyz is closed, so an editor would always see "Problem" */}
+        {owner && <StatusLight api={api} ops={links.ops} />}
         <PaperSwitcher api={api} me={me} onSwitched={(m) => setMe(m)} />
         <span className="ep-badge" data-testid="role" title={ROLE_WORDS[me.role]}>{me.role}</span>
       </TopBar>
@@ -59,9 +62,10 @@ export function App({ api }: { api: Api }) {
       </nav>
       {me.role === "viewer" && <div className="flash ok" role="note">You can look around, but not change anything. Ask an owner for more access.</div>}
       <main key={me.paper.slug}>
+        {preview && <Preview api={api} id={preview} />}
         {screen === "sources" && <Sources {...props} />}
         {screen === "articles" && <Articles {...props} />}
-        {screen === "editions" && <Editions {...props} />}
+        {screen === "editions" && !preview && <Editions {...props} open={/^#\/editions\/([\w-]+)$/.exec(hash)?.[1]} />}
         {screen === "people" && <People {...props} />}
         {screen === "connections" && <Connections {...props} />}
         {screen === "activity" && <Activity {...props} />}

@@ -1,5 +1,5 @@
 import type { Article } from "@epaper/core";
-import type { ArticleRow, AuditRow, DeliveryRow, EditionRow, HookRow, KeyRow, Me, Member, Overview, PaperView, Proposal, Role, SourceRow, TestResult } from "./types";
+import type { ImportAdded, ImportInfo, Preview, ArticleRow, AuditRow, DeliveryRow, EditionRow, HookRow, KeyRow, Me, Member, Overview, PaperView, Proposal, Role, SourceRow, TestResult } from "./types";
 import { ApiError } from "./lib/words";
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
@@ -10,10 +10,11 @@ export class Api {
 
   async req<T>(method: string, path: string, body?: unknown): Promise<T> {
     const headers: Record<string, string> = { Accept: "application/json" };
-    if (body !== undefined) headers["Content-Type"] = "application/json";
+    const file = typeof Blob !== "undefined" && body instanceof Blob;
+    if (body !== undefined) headers["Content-Type"] = file ? "application/octet-stream" : "application/json";
     let res: Response;
     try {
-      res = await this.f(this.base + path, { method, headers, credentials: "include", body: body === undefined ? undefined : JSON.stringify(body) });
+      res = await this.f(this.base + path, { method, headers, credentials: "include", body: body === undefined ? undefined : file ? (body as Blob) : JSON.stringify(body) });
     } catch {
       throw new ApiError(0, "network", "Can't reach the server");
     }
@@ -46,6 +47,14 @@ export class Api {
   syncSource = (id: string) => this.req<{ job_id: string }>("POST", `/v1/sources/${id}/sync`);
   deleteSource = (id: string) => this.req<{ ok: true }>("DELETE", `/v1/sources/${id}`);
 
+  imports = () => this.req<ImportInfo>("GET", "/v1/import");
+  addFeed = (b: { url: string; name?: string; credit?: string }) => this.req<ImportAdded>("POST", "/v1/import/feeds", b);
+  uploadXml = (file: Blob, filename: string, credit?: string) => this.req<ImportAdded>("POST", "/v1/import/files" + this.q({ filename, credit }), file);
+  importSync = (id: string) => this.req<{ syncs_used: number; syncs_per_hour: number }>("POST", `/v1/import/sources/${id}/sync`);
+  importRemove = (id: string) => this.req<{ ok: true }>("DELETE", `/v1/import/sources/${id}`);
+  importRun = (source_ids: string[]) => this.req<{ id: string; stories: number; left_out: number }>("POST", "/v1/import/editions", { source_ids });
+  preview = (readerId: string) => this.req<Preview>("GET", `/v1/epaper/editions/${readerId}/preview`);
+
   articles = (o: { q?: string; section?: string; hidden?: string }) => this.req<{ items: ArticleRow[] }>("GET", "/v1/admin/articles" + this.q(o));
   patchArticle = (id: string, b: { priority?: number; section?: string }) => this.req<Article>("PATCH", `/v1/articles/${encodeURIComponent(id)}`, b);
   hideArticle = (id: string, hidden: boolean) => this.req<{ id: string; hidden: boolean }>("PATCH", `/v1/admin/articles/${encodeURIComponent(id)}/hidden`, { hidden });
@@ -55,8 +64,8 @@ export class Api {
   overview = (id: string) => this.req<Overview>("GET", `/v1/admin/editions/${id}/overview`);
   autoplan = (id: string) => this.req<{ job_id: string }>("POST", `/v1/editions/${id}/autoplan`, {});
   approveAll = (id: string) => this.req<{ approved: number; skipped: number }>("POST", `/v1/admin/editions/${id}/approve-all`);
-  exportEdition = (id: string, format: "pdf_screen" | "cxml" | "idml" | "pdf_press") => this.req<{ id: string }>("POST", `/v1/editions/${id}/exports`, { format });
-  publish = (readerId: string, at?: string) => this.req<{ status: string }>("POST", `/v1/epaper/editions/${readerId}/publish`, at ? { at } : {});
+  exportEdition = (id: string, format: "pdf_screen" | "cxml" | "idml" | "pdf_press", o: { build_epaper?: boolean } = {}) => this.req<{ id: string }>("POST", `/v1/editions/${id}/exports`, { format, ...o });
+  publish = (readerId: string, at?: string, confirm_public?: boolean) => this.req<{ status: string }>("POST", `/v1/epaper/editions/${readerId}/publish`, { ...(at ? { at } : {}), ...(confirm_public ? { confirm_public } : {}) });
   rollback = (readerId: string) => this.req<{ rolled_back: "page" | "edition"; no?: number }>("POST", `/v1/epaper/editions/${readerId}/rollback`);
 
   members = () => this.req<{ items: Member[] }>("GET", "/v1/admin/members");

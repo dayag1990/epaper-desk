@@ -32,6 +32,7 @@ function fresh(slug: string) {
     sources: [] as any[], articles: ta ? [mk(11, "கடலோரத்தில் வெள்ளம்", "news", 50), mk(12, "இன்று இரவு இறுதிப் போட்டி", "sport", 40)] : [mk(1, "Floods hit the coast", "news", 50), mk(2, "Cup final tonight", "sport", 40), mk(3, "Budget in brief", "business", 30)],
     editions: [] as any[], pages: new Map<string, any[]>(), exports: new Map<string, any[]>(), readers: new Map<string, any>(),
     members: Object.entries(USERS).filter(([, u]) => u.papers[slug]).map(([email, u]) => ({ user_id: u.id, role: u.papers[slug]!, name: u.name, email })),
+    imports: [] as any[], publicAddress: false, syncs: 0,
     keys: [] as any[], hooks: [] as any[], deliveries: new Map<string, any[]>(), audit: [] as any[],
   };
 }
@@ -49,6 +50,7 @@ async function body(req: IncomingMessage): Promise<any> {
   const chunks: Buffer[] = [];
   for await (const c of req) chunks.push(c as Buffer);
   const t = Buffer.concat(chunks).toString();
+  if (req.headers["content-type"] === "application/octet-stream") return { raw: t };
   return t ? JSON.parse(t) : {};
 }
 
@@ -75,6 +77,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   if (p === "/healthz") return send(res, 200, { ok: true });
   if (p === "/readyz") return send(res, 200, { ok: true });
   if (p === "/__reset") { freshAll(); return send(res, 200, { ok: true }); }
+  if (p === "/__public") { for (const s of Object.values(states)) s.publicAddress = url.searchParams.get("on") === "1"; return send(res, 200, { ok: true }); }
   if (p === "/__ai") { st.aiKey = url.searchParams.get("key") === "1"; return send(res, 200, { ok: true }); }
   const b = ["POST", "PUT", "PATCH"].includes(m) ? await body(req) : {};
 
@@ -120,6 +123,55 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       if (b.enabled && !st.aiKey) return err(res, 409, "ai_no_key", "AI cannot be turned on: no AI key has been added to the server. Everything still works without it.");
       st.paper.ai_enabled = !!b.enabled; log(who, b.enabled ? "ai.on" : "ai.off", "paper"); return send(res, 200, aiView());
 
+    case "GET /v1/import":
+      if (!need("owner", "editor")) return;
+      return send(res, 200, { public_address: st.publicAddress, limits: { sources: 10, syncs_per_hour: 6, stories_per_sync: 50, feed_mb: 5, xml_mb: 10 }, used: { sources: st.imports.length, syncs: st.syncs, next_sync_at: null },
+        sources: st.imports.map((x) => ({ ...x, health: x.syncing ? { state: "syncing", text: "Fetching new stories now." } : x.stories ? { state: "ok", text: `Working. Last fetch: ${x.stories} new, 0 changed, 0 same.` } : { state: "never", text: 'Nothing fetched yet. Press "Sync now".' } })) });
+    case "POST /v1/import/feeds": {
+      if (!need("owner", "editor")) return;
+      const bad: [RegExp, number, string, string][] = [
+        [/127\.0\.0\.1|localhost|169\.254/, 400, "blocked_address", "That address points inside a private network (or at this server itself), so we will not fetch it. Use the public web address."],
+        [/webpage/, 422, "not_a_feed", "That address is not an RSS or Atom feed: it is an ordinary web page."],
+        [/huge/, 413, "too_big", "That feed is bigger than 5 MB, which is the limit."],
+        [/slow/, 422, "timeout", "slow.example took too long to answer (more than 10 seconds)."],
+      ];
+      for (const [re, code, c, text] of bad) if (re.test(b.url)) return err(res, code, c, text);
+      const brief = /brief/.test(b.url);
+      const s = { id: `s${100 + st.imports.length}`, kind: "rss", name: b.name || (brief ? "Brief Wire" : "Full Wire"), url: b.url, filename: null, credit: b.credit ?? null, stories: 0, summaries_only: 0, lang: null as string | null, last_sync_at: null, syncing: false, brief };
+      st.imports.push(s); log(who, "create", "source");
+      return send(res, 201, { id: s.id, name: s.name, found: 3, summaries_only: brief ? 3 : 0, rejected: 0, first_problem: null });
+    }
+    case "POST /v1/import/files": {
+      if (!need("owner", "editor")) return;
+      if (/<!DOCTYPE/i.test(b.raw)) return err(res, 422, "bad_xml", "That XML has a DOCTYPE or ENTITY declaration. For safety we never read those.");
+      const name = url.searchParams.get("filename")!;
+      const s = { id: `s${100 + st.imports.length}`, kind: "cxml", name, url: null, filename: name, credit: null, stories: 0, summaries_only: 0, lang: null as string | null, last_sync_at: null, syncing: false, brief: false };
+      st.imports.push(s); log(who, "upload", "source");
+      return send(res, 201, { id: s.id, name, found: 9, summaries_only: 0, rejected: 0, first_problem: null });
+    }
+    case "POST /v1/import/sources/:id/sync": {
+      if (!need("owner", "editor")) return;
+      const s = st.imports.find((x) => x.id === id); if (!s) return err(res, 404, "not_found", "That imported source was not found.");
+      if (st.syncs >= 6) return err(res, 429, "too_many_syncs", "This paper has used its 6 fetches for this hour. You can fetch again after 14:00 UTC.");
+      st.syncs++; s.syncing = true;
+      setTimeout(() => { s.syncing = false; s.stories = s.kind === "cxml" ? 9 : 3; s.summaries_only = s.brief ? 3 : 0; s.lang = s.kind === "cxml" ? "pa" : "en"; }, 600);
+      return send(res, 202, { job_id: "j9", syncs_used: st.syncs, syncs_per_hour: 6 });
+    }
+    case "DELETE /v1/import/sources/:id": { if (!need("owner", "editor")) return; st.imports = st.imports.filter((x) => x.id !== id); return send(res, 200, { ok: true }); }
+    case "POST /v1/import/editions": {
+      if (!need("owner", "editor")) return;
+      const langs = new Set(st.imports.filter((x) => b.source_ids.includes(x.id)).map((x) => x.lang));
+      if (langs.size > 1) return err(res, 409, "mixed_languages", "These sources are in different languages (English and Punjabi). Choose sources in one language for one edition.");
+      const e: any = { id: `e${st.editions.length + 1}`, name: "Import", date: "2026-12-03", status: "planning", origin: "import" };
+      st.editions.unshift(e); st.pages.set(e.id, []); st.exports.set(e.id, []);
+      const sx = st;
+      setTimeout(() => { sx.pages.set(e.id, [92, 90].map((f, i) => ({ id: `${e.id}-p${i + 1}`, no: i + 1, fit_pct: f, status: "draft" }))); e.status = "planned"; }, 700);
+      return send(res, 202, { id: e.id, stories: 3, left_out: 1 });
+    }
+    case "GET /v1/epaper/editions/:id/preview":
+      return send(res, 200, { id, date: "2026-12-03", status: st.readers.get(id)?.status ?? "ready", version: 1, edition_id: id, pages: [1, 2].map((no) => ({ id: `${id}-ep${no}`, no, w: 800, h: 1200, images: [{ w: 800, url: `/v1/mock-page-image` }], zones: [{ id: `z${no}`, title: `Story on page ${no}`, url: "https://news.example/story", rects: [[0.1, 0.1, 0.8, 0.3]] }] })) });
+    case "GET /v1/mock-page-image": { res.writeHead(200, { "content-type": "image/svg+xml" }); return void res.end('<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1200"><rect width="800" height="1200" fill="white"/></svg>'); }
+
     case "GET /v1/admin/sources": return send(res, 200, { items: st.sources.map(srcView) });
     case "POST /v1/sources/wizard":
       if (!need("owner", "editor")) return;
@@ -160,7 +212,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     }
     case "GET /v1/admin/editions/:id/overview": {
       const e = st.editions.find((x) => x.id === id); if (!e) return err(res, 404, "not_found", "That edition was not found.");
-      return send(res, 200, { id: e.id, date: e.date, name: e.name, status: e.status, pages: st.pages.get(e.id), exports: st.exports.get(e.id), reader: st.readers.get(e.id) ?? null });
+      return send(res, 200, { id: e.id, date: e.date, name: e.name, status: e.status, origin: (e as any).origin ?? null, frozen: false, stories: (e as any).origin ? { chosen: 3, left_out: 1 } : null, public_now: { id: "f", date: "2026-12-03", frozen: true }, pages: st.pages.get(e.id), exports: st.exports.get(e.id), reader: st.readers.get(e.id) ?? null });
     }
     case "POST /v1/admin/editions/:id/approve-all": {
       if (!need(...WRITE)) return;
@@ -183,6 +235,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     case "POST /v1/epaper/editions/:id/publish": {
       if (!need("owner", "editor")) return;
       const eid = id.replace(/^r-/, ""); const r = st.readers.get(eid); if (!r) return err(res, 404, "not_found", "That e-paper edition was not found.");
+      if ((st.editions.find((x) => x.id === eid) as any)?.origin === "import" && !b.confirm_public) return err(res, 409, "confirm_needed", "Confirm to publish an imported edition.");
       r.status = "published"; log(who, "publish", "ep_edition"); return send(res, 200, { status: "published" });
     }
     case "POST /v1/epaper/editions/:id/rollback": {

@@ -8,4 +8,4 @@ Q() { echo "select '$1', count(*), md5(coalesce(string_agg(md5(t::text), '' orde
   Q pages "select id,no,doc,rev,status,template_id,deleted_at from pages where edition_id='$ED' and deleted_at is null"
   Q epaper "select id,status,version,date,pdf_hash from ep_editions where id='$EP'"
   Q eppages "select id,no,version,pdf_key,img_keys,text from ep_pages where ep_edition_id='$EP'"
-} | docker exec -i epaper-postgres psql -U epaper -d epaper -At -v ON_ERROR_STOP=1
+} | ${PSQL:-docker exec -i epaper-postgres psql -U epaper -d epaper} -At -v ON_ERROR_STOP=1

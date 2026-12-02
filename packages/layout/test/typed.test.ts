@@ -78,6 +78,10 @@ describe("typed newspaper pages", () => {
     const html = renderPage({ ...p.doc, page }, p.template, arts).html;
     expect(html).not.toMatch(/ pt |pname|class="stack/);
   });
+  it("treats an imported story marked summary-only as a brief whatever its length", () => {
+    const marked = arts.map((a, i) => (i % 3 === 0 ? { ...a, summary_only: true } : a));
+    for (const s of assignPages(marked, 4)) expect([...s.stories, ...(s.lead ? [s.lead] : [])].some((a) => a.summary_only)).toBe(false);
+  });
   it("puts summary-only stories into briefs strips, never into full story slots (imports)", async () => {
     const mixed = [...arts.slice(0, 8), ...summaries(8)];
     const specs = assignPages(mixed, 3);

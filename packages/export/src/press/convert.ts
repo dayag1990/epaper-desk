@@ -5,7 +5,7 @@
  *  - every other colour and every photo: through the newspaper ICC profile (Ghostscript);
  *  - photos above the profile's resolution are scaled down to it, never up.
  */
-import { inflateSync } from "node:zlib";
+import { deflateSync, inflateSync } from "node:zlib";
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef } from "pdf-lib";
 import { analyzePage } from "./analyze.js";
 import { cmykJpeg, cmykOf, toCmyk, type Raster } from "./engine.js";
@@ -89,6 +89,33 @@ const channels = (doc: PDFDocument, cs: unknown): number | undefined => {
   return undefined;
 };
 
+/**
+ * PDF/X-1a has no soft masks. A see-through picture (a cut-out photo) gets a 1-bit stencil instead, which PDF 1.3
+ * allows: what is outside the outline is simply not painted, so the text that wraps round it stays visible.
+ * Half-transparent edge pixels become either fully painted or not at all.
+ */
+async function hardenMasks(doc: PDFDocument) {
+  for (const [ref, obj] of doc.context.enumerateIndirectObjects()) {
+    if (!(obj instanceof PDFRawStream) || !obj.dict.has(N("SMask"))) continue;
+    const soft = lookup(doc, obj.dict.get(N("SMask")));
+    if (!(soft instanceof PDFRawStream)) continue;
+    const s = soft.dict;
+    const w = numOf(s.lookup(N("Width")))!, h = numOf(s.lookup(N("Height")))!;
+    if (numOf(s.lookup(N("BitsPerComponent"))) !== 8 || nameOf(s.lookup(N("Filter"))) !== "FlateDecode" || s.has(N("DecodeParms")) || s.has(N("Decode")) || s.has(N("Matte"))) continue; // left as it is: the preflight fails it
+    const alpha = inflateSync(soft.getContents());
+    if (alpha.length !== w * h) continue;
+    const row = Math.ceil(w / 8);
+    const bits = Buffer.alloc(row * h); // 0 = paint, 1 = leave the paper
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (alpha[y * w + x]! < 128) bits[y * row + (x >> 3)]! |= 0x80 >> (x & 7);
+    const data = deflateSync(bits);
+    const mask = doc.context.register(PDFRawStream.of(doc.context.obj({ Type: "XObject", Subtype: "Image", Width: w, Height: h, ImageMask: true, BitsPerComponent: 1, Filter: "FlateDecode", Length: data.length }) as PDFDict, data));
+    const dict = obj.dict.clone(doc.context);
+    dict.delete(N("SMask"));
+    dict.set(N("Mask"), mask);
+    doc.context.assign(ref, PDFRawStream.of(dict, obj.getContents()));
+  }
+}
+
 async function convertImages(doc: PDFDocument, p: PrintProfile, iccPath: string, tmp: string, report: ConvertReport) {
   const sharp = (await import("sharp")).default;
   // the largest size each picture is printed at, over every place it is used
@@ -103,8 +130,8 @@ async function convertImages(doc: PDFDocument, p: PrintProfile, iccPath: string,
     const d = obj.dict;
     const n = channels(doc, d.get(N("ColorSpace")));
     const w = numOf(d.lookup(N("Width")))!, h = numOf(d.lookup(N("Height")))!;
-    // anything unusual (masks, see-through pictures, other encodings) is left as it is, and the preflight judges it
-    if ((n !== 3 && n !== 1) || d.has(N("SMask")) || d.has(N("Mask")) || d.has(N("Decode")) || d.has(N("DecodeParms")) || numOf(d.lookup(N("BitsPerComponent"))) !== 8) continue;
+    // anything unusual (soft masks, other encodings) is left as it is, and the preflight judges it. A stencil mask stays with its picture.
+    if ((n !== 3 && n !== 1) || d.has(N("SMask")) || d.has(N("Decode")) || d.has(N("DecodeParms")) || numOf(d.lookup(N("BitsPerComponent"))) !== 8) continue;
     const filter = nameOf(d.lookup(N("Filter")));
     let src;
     if (filter === "DCTDecode") src = sharp(obj.getContents(), { limitInputPixels: false });
@@ -136,6 +163,7 @@ async function convertImages(doc: PDFDocument, p: PrintProfile, iccPath: string,
 export async function convertToPrint(pdf: Uint8Array, p: PrintProfile, iccPath: string, tmp: string): Promise<{ bytes: Buffer; report: ConvertReport }> {
   const doc = await PDFDocument.load(pdf, { updateMetadata: false });
   const report: ConvertReport = { black: 0, grey: 0, white: 0, colour: 0, images: 0 };
+  await hardenMasks(doc);
   await convertImages(doc, p, iccPath, tmp, report);
   await convertVectors(doc, p, iccPath, tmp, report);
   return { bytes: Buffer.from(await doc.save({ useObjectStreams: false })), report };

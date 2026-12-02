@@ -14,6 +14,8 @@ import { exportPressPdf, exportScreenPdf, findIcc, loadPrintProfile, preflightPa
 import { neutralCmyk, rewriteOps } from "../src/press/rewrite.js";
 import { parseContent, writeContent } from "../src/press/stream.js";
 import { wordsKept } from "../src/press/preflight.js";
+import { hiddenWords, samePlaces, wordPositions } from "../src/press/compare.js";
+import { showcase } from "../../layout/test/finish-fixture.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 // a copy of Ghostscript and the newsprint profile unpacked without root, on a machine that has neither installed
@@ -101,6 +103,21 @@ describe.skipIf(!ready)("press PDF (needs Ghostscript and the newsprint profile)
     expect(r.preflight.pages[0]!.rules.filter((x) => !x.pass)).toEqual([]);
     const screen = await exportScreenPdf({ paper: "thenpothigai", date: "2026-11-24", pages, articles, browser, outDir: tmp });
     expect(words(join(tmp, r.pages[0]!.name))).toEqual(words(join(tmp, screen.edition.name)));
+  }, 180000);
+
+  it("cut-out photo: a stencil mask, no soft mask, and the text that wraps round it can still be seen", async () => {
+    const sc = showcase();
+    const o = { paper: "finish", date: "2026-11-27", pages: [{ doc: sc.doc, template: sc.template }], articles: sc.articles, browser, outDir: tmp };
+    const r = await exportPressPdf(o);
+    const screen = await exportScreenPdf(o);
+    const rules = r.preflight.pages[0]!.rules;
+    expect(rules.find((x) => x.id === "transparency")!.pass).toBe(true);
+    expect(rules.filter((x) => !x.pass).map((x) => x.id)).toEqual(["images"]); // the fixture's pictures are tiny on purpose
+    const print = join(tmp, r.edition.name), shown = join(tmp, screen.edition.name);
+    expect(execFileSync("pdfimages", ["-list", print], { encoding: "utf8" })).toMatch(/\bmask\b/);
+    const words = await wordPositions(shown, 1);
+    expect(samePlaces(words, await wordPositions(print, 1)).moved).toBe(0);
+    expect(await hiddenWords(shown, print, 1, words, tmp, findIcc(profile).path)).toEqual([]);
   }, 180000);
 
   it("preflight fails a screen (RGB) page and says which rules", async () => {

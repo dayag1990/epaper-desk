@@ -14,7 +14,7 @@ import type { AssetRecord, Me, Person, Template, VersionRecord } from "./types";
 export type SaveState = "saved" | "saving" | "unsaved" | "offline" | "error";
 export interface Access {
   mode: "edit" | "readonly";
-  reason?: "viewer" | "locked" | "approved";
+  reason?: "viewer" | "locked" | "approved" | "frozen";
   holder?: Person;
 }
 export interface Conflict {
@@ -196,7 +196,9 @@ export class EditorStore {
       this.setAccess(pid, this.baseAccess(pid));
       if (this.dirtyPages().includes(pid)) this.scheduleSave(0);
     } catch (e) {
-      if (e instanceof ApiError && e.status === 423) {
+      if (e instanceof ApiError && e.status === 423 && e.code === "frozen") {
+        this.setAccess(pid, { mode: "readonly", reason: "frozen" });
+      } else if (e instanceof ApiError && e.status === 423) {
         const holder = (e.details as { locked_by?: Person } | undefined)?.locked_by;
         this.setAccess(pid, { mode: "readonly", reason: "locked", holder });
       } else if (e instanceof ApiError && e.status === 403) {

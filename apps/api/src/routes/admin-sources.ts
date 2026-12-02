@@ -10,7 +10,7 @@ const Id = z.object({ id: z.string().uuid() });
 export function adminSourceRoutes(app: App) {
   app.get("/v1/admin/sources", { schema: { tags: ["admin"] }, preHandler: requireRole() }, async (req) => {
     const rows = await prisma.source.findMany({ where: { paper_id: req.principal!.paper_id, deleted_at: null }, orderBy: { created_at: "asc" } });
-    return { items: rows.map((s) => ({ id: s.id, name: s.name, kind: s.kind, config: s.config, mapping: s.mapping, schedule: s.schedule, last_sync_at: s.last_sync_at, health: plainSourceStatus(s.status, s.last_sync_at) })) };
+    return { items: rows.map((s) => ({ id: s.id, name: s.name, kind: s.kind, origin: s.origin ?? null, config: s.config, mapping: s.mapping, schedule: s.schedule, last_sync_at: s.last_sync_at, health: plainSourceStatus(s.status, s.last_sync_at) })) };
   });
 
   // edit the name, the mapping or the schedule; the kind and address stay as they were saved
