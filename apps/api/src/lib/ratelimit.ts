@@ -11,3 +11,13 @@ export function allow(key: string, max: number, windowMs = 60_000, now = Date.no
   return true;
 }
 export const resetLimits = () => hits.clear();
+
+/** True when `key` already has `max` recorded failures inside the window. Records nothing. */
+export function blocked(key: string, max: number, windowMs: number, now = Date.now()): boolean {
+  return (hits.get(key) ?? []).filter((t) => now - t < windowMs).length >= max;
+}
+export function fail(key: string, now = Date.now()): void {
+  const kept = (hits.get(key) ?? []).filter((t) => now - t < 3600_000);
+  kept.push(now);
+  hits.set(key, kept);
+}

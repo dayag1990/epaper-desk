@@ -9,6 +9,7 @@ import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 const SLUG = process.argv[2]; if (!SLUG) { console.error("Say which paper: node scripts/rehearse.mjs <slug>"); process.exit(2); }
+if (readFileSync(new URL("../ops/frozen-papers", import.meta.url), "utf8").split(/\s+/).includes(SLUG)) { console.error(`${SLUG} is frozen (ops/frozen-papers): the rehearsal publishes it, so it will not run.`); process.exit(2); }
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const API = arg("--api", "http://127.0.0.1:8100"), READER = arg("--reader", "http://127.0.0.1:8102");
 const pw = process.env.SEED_OWNER_PASSWORD ?? readFileSync("/srv/epaper/.env", "utf8").match(/^SEED_OWNER_PASSWORD=(.*)$/m)?.[1];

@@ -9,7 +9,7 @@ export interface LocLike { protocol: string; hostname: string; port: string }
 
 /**
  * Same host, the standard ports (editor and admin 8100, ops desk 8101, reader 8102), or on a real domain the
- * app. / ops. / epaper. names swapped in. Anything can be forced through `override` (window.__EPAPER_LINKS__ or a build setting).
+ * app. / ops. / paper. names swapped in. Anything can be forced through `override` (window.__EPAPER_LINKS__ or a build setting).
  */
 export function resolveLinks(loc: LocLike, override: Partial<AppLinks> = {}): AppLinks {
   const { protocol, hostname } = loc;
@@ -18,9 +18,9 @@ export function resolveLinks(loc: LocLike, override: Partial<AppLinks> = {}): Ap
   if (plainHost) {
     base = { editor: `${protocol}//${hostname}:8100/`, admin: `${protocol}//${hostname}:8100/admin/`, reader: `${protocol}//${hostname}:8102/`, ops: `${protocol}//${hostname}:8101/` };
   } else {
-    const m = /^(app|ops|epaper)\.(.+)$/.exec(hostname);
+    const m = /^(app|ops|paper|epaper)\.(.+)$/.exec(hostname);
     const root = m ? m[2]! : hostname;
-    base = { editor: `${protocol}//app.${root}/`, admin: `${protocol}//app.${root}/admin/`, reader: `${protocol}//epaper.${root}/`, ops: `${protocol}//ops.${root}/` };
+    base = { editor: `${protocol}//app.${root}/`, admin: `${protocol}//app.${root}/admin/`, reader: `${protocol}//paper.${root}/`, ops: `${protocol}//ops.${root}/` };
   }
   return { ...base, ...Object.fromEntries(Object.entries(override).filter(([, v]) => !!v)) } as AppLinks;
 }

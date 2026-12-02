@@ -2,22 +2,74 @@
 	admin off
 }
 
+# Public names (DNS at Hostinger, no proxy). Certificates are automatic. The ops desk has NO public name:
+# it is reached through an SSH tunnel only (see docs/RUNBOOK.md, "Public names").
 # flush_interval -1: live updates (Server-Sent Events) must reach the browser at once, never wait in a buffer
-{$APP_HOST} {
+(secure) {
+	header {
+		Strict-Transport-Security "max-age=15552000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	# never public, whatever the application would answer
+	@private path /docs /docs/* /internal /internal/* /readyz /fixtures /fixtures/*
+	respond @private 404
+}
+
+(publicapi) {
 	reverse_proxy api:8100 {
 		flush_interval -1
+		# set here, replacing anything the caller sends: the only paper readable on the public names, and its address
+		header_up X-Public-Papers thenpothigai
+		header_up X-Public-Origin https://paper.formedesk.com
 	}
 }
 
-{$OPS_HOST} {
-	reverse_proxy ops:8101 {
-		flush_interval -1
+# editor + admin
+app.formedesk.com {
+	encode gzip
+	import secure
+	header X-Frame-Options DENY
+	# fetching from other sites, raw jobs, keys and people are changed from this server only (never from outside)
+	@serveronly {
+		method POST PUT PATCH DELETE
+		path /v1/sources /v1/sources/* /v1/jobs /v1/jobs/* /v1/members /v1/admin/members/* /v1/admin/keys/* /v1/webhooks /v1/webhooks/* /v1/admin/webhooks/*
+	}
+	handle @serveronly {
+		header Content-Type "application/json; charset=utf-8"
+		respond `{"code":"server_only","message":"This is switched off on the public address. Ask the desk owner to do it."}` 403
+	}
+	handle {
+		import publicapi
 	}
 }
 
-{$READER_HOST} {
-	reverse_proxy 127.0.0.1:8102
+# reader
+paper.formedesk.com {
+	encode gzip
+	import secure
+	@home {
+		path /
+		not query paper=*
+	}
+	redir @home /?paper=thenpothigai 302
+	handle /v1/public/* {
+		import publicapi
+	}
+	# demo only: the stand-in news site of this paper, so a tapped story opens
+	handle_path /demo-site-ta/* {
+		reverse_proxy demo-site-ta:8190
+	}
+	handle {
+		root * /srv/reader
+		try_files {path} /index.html
+		file_server
+	}
 }
+
+# formedesk.com -> app.formedesk.com is in apex.caddy.off: switch it on only after dig shows this server.
+import /etc/caddy/*.on.caddy
 
 # reader + embed.js (bound to 127.0.0.1:8102 on the host); public read API goes to the api
 :8102 {

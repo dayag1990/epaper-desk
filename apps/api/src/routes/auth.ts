@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { prisma } from "../db.js";
 import { allow } from "../lib/ratelimit.js";
+import { checkGuessing, recordGuess } from "../lib/loginguard.js";
 import { audit, COOKIE, listMyPapers, hashPassword, hashToken, newToken, requireRole, sessionExpiry, verifyPassword } from "../auth.js";
 import { ApiError } from "../errors.js";
 import { clearSsoCookies, setSsoCookie } from "../sso.js";
@@ -16,22 +17,46 @@ export function authRoutes(app: App) {
   }, async (req, reply) => {
     const { email, password, paper } = req.body;
     const bad = new ApiError(401, "bad_login", "That email and password do not match.");
-    if (!allow(`login:${req.ip}:${email.toLowerCase()}`, 20)) throw tooMany();
+    checkGuessing(req.ip, email);
     const user = await prisma.user.findFirst({ where: { email: email.toLowerCase(), deleted_at: null } });
-    if (!user || !(await verifyPassword(user.pw_hash, password))) throw bad;
+    if (!user || !(await verifyPassword(user.pw_hash, password))) { recordGuess(req.ip, email); throw bad; }
     // Active memberships only. With no paper given: the oldest membership. A paper the user does not belong to
     // fails exactly like a wrong password, so a login never reveals which other papers exist or which the user has.
     const mine = await prisma.membership.findMany({ where: { user_id: user.id, deleted_at: null }, orderBy: { created_at: "asc" } });
     const live = await prisma.paper.findMany({ where: { id: { in: mine.map((x) => x.paper_id) }, deleted_at: null } });
     const ok = mine.filter((x) => live.some((p) => p.id === x.paper_id && (!paper || p.slug === paper)));
     const m = ok[0];
-    if (!m) throw bad;
+    if (!m) { recordGuess(req.ip, email); throw bad; }
     const token = newToken();
     await prisma.session.create({ data: { token_hash: hashToken(token), user_id: user.id, paper_id: m.paper_id, expires_at: sessionExpiry() } });
     await audit(m.paper_id, user.id, "login", "session", null, null, null);
     reply.setCookie(COOKIE, token, { httpOnly: true, sameSite: "lax", path: "/", secure: req.protocol === "https", expires: sessionExpiry() });
-    await setSsoCookie(req, reply, { id: user.id, email: user.email }, mine.some((x) => x.role === "owner" && live.some((p) => p.id === x.paper_id)));
-    return { ok: true, paper_id: m.paper_id, role: m.role };
+    const must = !!user.must_change_password;
+    if (!must) await setSsoCookie(req, reply, { id: user.id, email: user.email }, mine.some((x) => x.role === "owner" && live.some((p) => p.id === x.paper_id)));
+    return { ok: true, paper_id: m.paper_id, role: m.role, must_change_password: must };
+  });
+
+  // choose a new password (the only thing a temporary password allows); every other sign-in of this person ends
+  app.post("/v1/auth/password", {
+    schema: { tags: ["auth"], body: z.object({ current: z.string().min(1).max(200), next: z.string().min(12, "at least 12 characters").max(200) }) },
+    preHandler: requireRole(),
+  }, async (req) => {
+    const p = req.principal!;
+    if (p.kind !== "user" || !p.user_id) throw new ApiError(403, "forbidden", "API keys have no password.");
+    const user = await prisma.user.findFirst({ where: { id: p.user_id, deleted_at: null } });
+    if (!user) throw new ApiError(401, "bad_login", "Sign in again.");
+    checkGuessing(req.ip, user.email);
+    if (!(await verifyPassword(user.pw_hash, req.body.current))) {
+      recordGuess(req.ip, user.email);
+      throw new ApiError(403, "bad_password", "The current password is not right.");
+    }
+    if (req.body.next === req.body.current) throw new ApiError(400, "same_password", "Choose a password that is different from the current one.");
+    const local = user.email.split("@")[0]!;
+    if (local.length >= 4 && req.body.next.toLowerCase().includes(local)) throw new ApiError(400, "weak_password", "The password should not contain the name part of your email.");
+    await prisma.user.update({ where: { id: user.id }, data: { pw_hash: await hashPassword(req.body.next), must_change_password: false } });
+    await prisma.session.updateMany({ where: { user_id: user.id, revoked_at: null, token_hash: { not: hashToken(req.cookies[COOKIE]!) } }, data: { revoked_at: new Date() } });
+    await audit(p.paper_id, user.id, "password.change", "user", user.id, null, null);
+    return { ok: true };
   });
 
   app.post("/v1/auth/logout", { schema: { tags: ["auth"] } }, async (req, reply) => {

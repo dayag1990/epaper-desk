@@ -12,7 +12,10 @@ export function Login({ api, onIn }: { api: Api; onIn: (m: Me) => void }) {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const ok = await run(async () => {
-      try { await api.login(email.trim(), password, paper.trim() || undefined); }
+      try {
+        const r = await api.login(email.trim(), password, paper.trim() || undefined);
+        if (r?.must_change_password) { location.assign("/change-password"); return new Promise<never>(() => undefined); }
+      }
       catch (err) {
         if (err instanceof ApiError && err.status === 401) throw new ApiError(401, "bad_login", "That email and password do not match.");
         throw err;

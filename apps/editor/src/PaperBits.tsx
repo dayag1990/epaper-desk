@@ -40,7 +40,8 @@ export function EditionPicker({ api }: { api: Api }) {
   const [swErr, setSwErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    api.me().then(setMe, () => undefined);
+    // not signed in: the sign-in form lives in the desk console
+    api.me().then(setMe, (e) => { if (e instanceof ApiError && e.status === 401) location.assign("/admin/"); });
     api.editions().then(setItems, (e) => setErr(plainError(e, "list the editions")));
   }, [api]);
   const pick = async (slug: string) => {

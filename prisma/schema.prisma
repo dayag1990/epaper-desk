@@ -48,6 +48,8 @@ model User {
   id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   email      String    @unique
   pw_hash    String
+  // set for a temporary password: nothing but "change your password" works until the person has chosen their own
+  must_change_password Boolean @default(false)
   name       String
   created_at DateTime  @default(now())
   deleted_at DateTime?

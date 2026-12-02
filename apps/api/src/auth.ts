@@ -4,7 +4,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import type { Role } from "@prisma/client";
 import { prisma } from "./db.js";
 import { config } from "./env.js";
-import { forbidden, unauthorized } from "./errors.js";
+import { ApiError, forbidden, unauthorized } from "./errors.js";
 
 export const COOKIE = "epaper_session";
 export const hashToken = (t: string) => createHash("sha256").update(t).digest("hex");
@@ -57,9 +57,16 @@ export function requireRole(...roles: Array<Role | "source">) {
         p.role === "viewer" ? "Viewers can look but not save. Ask an editor or the owner." : "Your role does not allow this.",
       );
     }
+    if (p.kind === "user" && p.user_id && !OPEN_WHILE_TEMPORARY.has(req.routeOptions?.url ?? "")) {
+      const u = await prisma.user.findUnique({ where: { id: p.user_id } });
+      if (u?.must_change_password)
+        throw new ApiError(403, "password_change_required", "Choose your own password first: open /change-password.");
+    }
     req.principal = p;
   };
 }
+/** What still works while someone holds a temporary password. */
+const OPEN_WHILE_TEMPORARY = new Set(["/v1/auth/me", "/v1/me", "/v1/auth/password"]);
 
 export const sessionExpiry = () => new Date(Date.now() + config.sessionDays * 86400_000);
 

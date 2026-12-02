@@ -39,7 +39,7 @@ describe("links", () => {
     expect(resolveLinks({ protocol: "http:", hostname: "127.0.0.1", port: "8100" })).toEqual({ editor: "http://127.0.0.1:8100/", admin: "http://127.0.0.1:8100/admin/", reader: "http://127.0.0.1:8102/", ops: "http://127.0.0.1:8101/" });
     const p = resolveLinks({ protocol: "https:", hostname: "ops.example.test", port: "" });
     expect(p.editor).toBe("https://app.example.test/");
-    expect(p.reader).toBe("https://epaper.example.test/");
+    expect(p.reader).toBe("https://paper.example.test/");
     expect(resolveLinks({ protocol: "https:", hostname: "app.example.test", port: "" }, { ops: "https://x.test/" }).ops).toBe("https://x.test/");
   });
 });

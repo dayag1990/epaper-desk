@@ -27,10 +27,20 @@ import { epaperRoutes } from "./routes/epaper.js";
 import { publicRoutes } from "./routes/public.js";
 import { adminRoutes } from "./routes/admin-index.js";
 import { serveEditor } from "./lib/static.js";
+import { PASSWORD_PAGE } from "./lib/passwordpage.js";
+import { resolvePrincipal } from "./auth.js";
 import { fontRoutes } from "./routes/fonts.js";
 import { opsInternalRoutes } from "./routes/ops-internal.js";
 import { eventRoutes } from "./routes/events.js";
 import { hub } from "./events.js";
+
+async function holdsTemporaryPassword(req: import("fastify").FastifyRequest): Promise<boolean> {
+  try {
+    const p = await resolvePrincipal(req);
+    if (!p?.user_id) return false;
+    return !!(await prisma.user.findUnique({ where: { id: p.user_id } }))?.must_change_password;
+  } catch { return false; } // the database is away: the app shell still loads and says so
+}
 
 export async function buildApp() {
   const app = Fastify({ logger: { level: "info", redact: ["req.headers.cookie", "req.headers.authorization", "req.headers['x-api-key']"] }, trustProxy: true, bodyLimit: 64 * 1024 * 1024, forceCloseConnections: true }); // open live-update streams must not hold up a restart
@@ -62,10 +72,19 @@ export async function buildApp() {
   app.setNotFoundHandler(async (req, reply) => {
     const api = /^\/(v1|docs|healthz|readyz|fonts)(\/|$)/.test(req.url);
     if (req.method === "GET" && !api) {
+      // a temporary password opens no screen but the one to replace it
+      if (!/\.[a-z0-9]{1,6}($|\?)/i.test(req.url) && (await holdsTemporaryPassword(req))) return reply.redirect("/change-password");
       const f = await serveEditor(req.url);
       return reply.status(f.status).header("content-type", f.type).header("cache-control", f.cache).send(f.body);
     }
     return reply.status(404).send({ code: "not_found", message: "There is nothing at this address.", details: {} });
+  });
+
+  app.get("/change-password", async (_q, reply) => reply.header("content-type", "text/html; charset=utf-8").header("cache-control", "no-store").send(PASSWORD_PAGE));
+  app.get("/", async (req, reply) => {
+    if (await holdsTemporaryPassword(req)) return reply.redirect("/change-password");
+    const f = await serveEditor("/");
+    return reply.status(f.status).header("content-type", f.type).header("cache-control", f.cache).send(f.body);
   });
 
   const driver = makeDriver(config.filesDriver, config.filesRoot);

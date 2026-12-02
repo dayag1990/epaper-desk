@@ -28,7 +28,7 @@ export class Api {
     return p ? `?${p}` : "";
   };
 
-  login = (email: string, password: string, paper?: string) => this.req<{ ok: true; role: Role }>("POST", "/v1/auth/login", { email, password, ...(paper ? { paper } : {}) });
+  login = (email: string, password: string, paper?: string) => this.req<{ ok: true; role: Role; must_change_password?: boolean }>("POST", "/v1/auth/login", { email, password, ...(paper ? { paper } : {}) });
   logout = () => this.req<{ ok: true }>("POST", "/v1/auth/logout");
   me = () => this.req<Me>("GET", "/v1/auth/me");
   switchPaper = (paper: string) => this.req<unknown>("POST", "/v1/auth/switch", { paper });
