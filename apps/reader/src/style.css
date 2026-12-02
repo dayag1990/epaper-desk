@@ -84,8 +84,14 @@ main{position:relative;flex:1;min-width:0}
 
 /* phone: the bars lie over the page and slide away while it is zoomed; panels take the whole screen */
 .phone .top{position:absolute;left:0;right:0;top:0;transition:transform var(--fm-motion)}
-.phone .masthead{flex-basis:100%}
-.phone .tools{flex:1;justify-content:space-between}
+/* two rows: the name and the PDF; the date and the page */
+.phone .top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;align-items:center}
+.phone .masthead,.phone .tools{display:contents}
+.phone .title{grid-column:1;grid-row:1}
+.phone .tools a{grid-column:2;grid-row:1;justify-self:end}
+.phone .date{grid-column:1;grid-row:2;justify-self:start;min-width:0}
+.phone .tools select{grid-column:2;grid-row:2;justify-self:end}
+.phone .top .fm-select{padding:0 .25rem;font-size:14px}
 .phone .bottom{position:absolute;left:0;right:0;bottom:0;z-index:5;background:var(--fm-white);border-top:1px solid var(--fm-black);padding:6px 8px max(2px,env(safe-area-inset-bottom));transition:transform var(--fm-motion)}
 .phone .bottom nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .phone .bottom .fm-btn{padding:0 2px}

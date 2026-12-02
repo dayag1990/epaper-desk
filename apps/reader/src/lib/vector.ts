@@ -23,28 +23,42 @@ export function loadEngine(): Promise<Pdfjs> {
 }
 
 const KEEP = 3;
-const docs = new Map<string, Promise<Doc>>();
-function open(url: string): Promise<Doc> {
-  let d = docs.get(url);
-  if (d) { docs.delete(url); docs.set(url, d); return d; }
-  d = (async () => {
+interface Held { doc: Promise<Doc>; busy: number }
+const held = new Map<string, Held>(); // oldest first
+function open(url: string): Held {
+  let h = held.get(url);
+  if (h) { held.delete(url); held.set(url, h); return h; }
+  const doc = (async () => {
     const [lib, r] = await Promise.all([loadEngine(), fetch(url)]);
     if (!r.ok) throw new Error(`${r.status} ${url}`);
     return lib.getDocument({ data: new Uint8Array(await r.arrayBuffer()), isEvalSupported: false }).promise;
   })();
-  docs.set(url, d);
-  d.catch(() => { if (docs.get(url) === d) docs.delete(url); });
-  while (docs.size > KEEP) {
-    const [old, p] = docs.entries().next().value as [string, Promise<Doc>];
-    docs.delete(old);
-    p.then((x) => x.destroy()).catch(() => undefined);
+  const made: Held = { doc, busy: 0 };
+  held.set(url, made);
+  doc.catch(() => { if (held.get(url) === made) held.delete(url); });
+  return made;
+}
+/** Work on the PDF of a page. A few stay in memory; one that is being worked on is never thrown away. */
+async function using<T>(url: string, work: (doc: Doc) => Promise<T>): Promise<T> {
+  const h = open(url);
+  h.busy++;
+  try { return await work(await h.doc); }
+  finally {
+    h.busy--;
+    for (const [old, o] of held) {
+      if (held.size <= KEEP) break;
+      if (o.busy) continue;
+      held.delete(old);
+      o.doc.then((d) => d.destroy()).catch(() => undefined);
+    }
   }
-  return d;
 }
 
 /** A new canvas with `region` of the one-page PDF drawn on it. `signal` stops a drawing nobody wants any more. */
-export async function drawRegion(url: string, region: Region, signal: AbortSignal): Promise<HTMLCanvasElement> {
-  const doc = await open(url);
+export function drawRegion(url: string, region: Region, signal: AbortSignal): Promise<HTMLCanvasElement> {
+  return using(url, (doc) => draw(doc, region, signal));
+}
+async function draw(doc: Doc, region: Region, signal: AbortSignal): Promise<HTMLCanvasElement> {
   const page = await doc.getPage(1);
   signal.throwIfAborted?.();
   if (signal.aborted) throw new DOMException("aborted", "AbortError");
@@ -75,7 +89,10 @@ export function pageContent(url: string): Promise<PageContent> {
   return c;
 }
 async function read(url: string): Promise<PageContent> {
-  const [lib, doc] = await Promise.all([loadEngine(), open(url)]);
+  const lib = await loadEngine();
+  return using(url, (doc) => words(lib, doc));
+}
+async function words(lib: Pdfjs, doc: Doc): Promise<PageContent> {
   const page = await doc.getPage(1);
   const view = page.getViewport({ scale: 1 });
   const text = await page.getTextContent();

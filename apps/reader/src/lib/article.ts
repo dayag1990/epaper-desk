@@ -15,16 +15,17 @@ export function linesOf(runs: readonly Run[]): Line[] {
   let cur: Line | null = null;
   for (const r of runs) {
     if (!r.text) continue;
+    // a run of spaces: justified type reports a width that need not match the gap, so it never moves the end of the line
+    if (!r.text.trim()) { if (cur && Math.abs(r.y - cur.y) < cur.size * 0.4 && !/\s$/.test(cur.text)) cur.text += " "; continue; }
     const same: boolean = !!cur && Math.abs(r.y - cur.y) < cur.size * 0.4 && Math.abs(r.size - cur.size) < cur.size * 0.08
       && r.x >= cur.end - cur.size * 0.5 && r.x - cur.end < cur.size * 6;
     if (!same || !cur) {
-      if (!r.text.trim()) continue;
       cur = { x: r.x, y: r.y, end: r.x + r.w, size: r.size, text: r.text };
       out.push(cur);
       continue;
     }
     const space = r.x - cur.end > r.size * 0.12 && !/\s$/.test(cur.text) && !/^\s/.test(r.text);
-    cur.text += (space ? " " : "") + r.text;
+    cur.text += (space ? " " : "") + r.text; // (a space already there is kept as it is)
     cur.end = r.x + r.w;
   }
   for (const l of out) l.text = l.text.replace(/\s+/g, " ").trim();

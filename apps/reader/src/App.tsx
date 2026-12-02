@@ -72,11 +72,12 @@ export function App() {
   useEffect(() => {
     if (!src || !cfg || embed) return;
     let dead = false;
+    let told: EditionInfo | null = null; // the change already acted on, while the fresh pages are still on their way
     const check = async () => {
       try {
         const now = await src.edition(route.date);
-        const cur = dataRef.current?.ed;
-        if (!dead && cur && editionChanged(cur, now)) { setBump((n) => n + 1); setToast("This edition was updated. The pages are fresh."); }
+        const cur = told ?? dataRef.current?.ed;
+        if (!dead && cur && editionChanged(cur, now)) { told = now; setBump((n) => n + 1); setToast("This edition was updated. The pages are fresh."); }
       } catch { /* a failed look is not an error: the next one tries again */ }
     };
     const pollMs = Number(new URLSearchParams(location.search).get("poll")) || cfg.pollMs || 15_000;
@@ -158,12 +159,13 @@ export function App() {
   useEffect(() => { if (data && story) for (const part of story.parts) { const p = data.pages[part.page - 1]; if (p) fetchContent(p); } }, [data?.pages, story?.key, story?.parts.length]);
   useEffect(() => { if (data && panel === "search") for (const p of data.pages) fetchContent(p); }, [data?.pages, panel]);
 
+  /** The story as far as its pages have been read; null while the first is still on its way. */
   const article = useMemo((): Article | null => {
     if (!data || !story) return null;
     const parts: Article[] = [];
     for (const part of story.parts) {
       const p = data.pages[part.page - 1]!, c = data.content[part.page], t = data.text[part.page];
-      if (p.vectorUrl && c === undefined) return null;
+      if (p.vectorUrl && c === undefined) { if (part === story.parts[0]) return null; break; }
       const read = c ? articleFrom(c, part.page, part.zone.rects, story.title) : null;
       if (read?.paragraphs.length) parts.push(read);
       else if (t) parts.push({ deck: "", byline: "", paragraphs: zoneText(t, part.zone), pictures: read?.pictures ?? [] });
@@ -262,7 +264,7 @@ export function App() {
     );
   }
 
-  const toggle = (p: Exclude<Panel, null>) => { closeStory(); setPanel(panel === p ? null : p); };
+  const toggle = (p: Exclude<Panel, null>) => { closeStory(); setMarks([]); setPanel(panel === p ? null : p); };
   const pdfName = `${data.ed.paper.replace(/[^\p{L}\p{N}]+/gu, "-")}_${data.ed.date}_page-${pageNo}.pdf`;
   const pdf = page.pdfUrl ?? page.vectorUrl;
   const saved = offline > 0 && <span class="saved" data-testid="offline-ready">Saved for offline</span>;

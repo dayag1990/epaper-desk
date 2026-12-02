@@ -26,6 +26,9 @@ describe("a story read out of the page", () => {
   it("joins runs into printed lines, with spaces only where there is a gap", () => {
     expect(linesOf([run(0, 10, 10, "con", 15), run(15, 10, 10, "fi", 8), run(23, 10, 10, "rmed", 20), run(48, 10, 10, "today", 25)]).map((l) => l.text)).toEqual(["confirmed today"]);
   });
+  it("a justified space reported wider than its gap does not break the line", () => {
+    expect(linesOf([run(70, 10, 9, "Riverton", 38), run(108, 10, 9, " ", 21), run(124, 10, 9, "and", 17)]).map((l) => l.text)).toEqual(["Riverton and"]);
+  });
   const a = articleFrom(page, 1, all, "Rail firm confirms closures");
   it("tells the standfirst, byline, caption and credit apart from the body, and leaves the headline out", () => {
     expect(bodySize(linesOf(page.runs))).toBe(9);
