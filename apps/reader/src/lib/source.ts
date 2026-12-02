@@ -47,6 +47,7 @@ export class HttpSource implements EditionSource {
       zonesUrl: join(this.base, `/v1/public/pages/${p.id}/zones`),
       textUrl: p.text_url ? abs(this.base, p.text_url) : null,
       pdfUrl: p.pdf_url ? abs(this.base, p.pdf_url) : null,
+      vectorUrl: p.pdf_url ? abs(this.base, p.pdf_url) : join(this.base, `/v1/public/pages/${p.id}/pdf`),
     })).sort((a, b) => a.no - b.no);
   }
 
@@ -72,7 +73,7 @@ export class StaticSource implements EditionSource {
       return {
         id: `${ed.id}:${no}`, no, image: meta.image,
         images: Object.fromEntries(m.widths.map((w) => [w, `${dir}/w${w}.${m.format}`])),
-        zonesUrl: `${dir}/zones.json`, textUrl: `${dir}/text.json`, pdfUrl: `${dir}/page.pdf`,
+        zonesUrl: `${dir}/zones.json`, textUrl: `${dir}/text.json`, pdfUrl: `${dir}/page.pdf`, vectorUrl: `${dir}/page.pdf`,
       };
     }));
   }

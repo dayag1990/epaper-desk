@@ -19,6 +19,23 @@ async function swipe(page: Page, dir: -1 | 1) {
   const y = 300, from = dir > 0 ? 330 : 70, to = dir > 0 ? 60 : 340;
   await m.move(from, y); await m.down(); await m.move((from + to) / 2, y, { steps: 4 }); await m.move(to, y, { steps: 4 }); await m.up();
 }
+/** A drawing from the PDF covers what is in view, at no less than the screen's own pixels. */
+async function expectSharp(page: Page) {
+  await expect.poll(() => page.evaluate(() => {
+    const c = document.querySelector<HTMLCanvasElement>(".sharp canvas"), sheet = document.querySelector(".sheet")!, stage = document.querySelector(".stage")!;
+    if (!c) return "no drawing";
+    const r = c.getBoundingClientRect(), s = sheet.getBoundingClientRect(), v = stage.getBoundingClientRect();
+    const sharp = c.width / r.width / Math.min(devicePixelRatio, 3);
+    if (sharp < 0.7) return `soft: ${sharp}`;
+    const need = { l: Math.max(s.left, v.left), t: Math.max(s.top, v.top), r: Math.min(s.right, v.right), b: Math.min(s.bottom, v.bottom) };
+    if (r.left > need.l + 1 || r.top > need.t + 1 || r.right < need.r - 1 || r.bottom < need.b - 1) return "does not cover the view";
+    // it is not an empty sheet
+    const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+    let dark = 0;
+    for (let i = 0; i < d.length; i += 4 * 97) if (d[i]! < 120) dark++;
+    return dark > 20 ? "sharp" : `blank: ${dark}`;
+  }), { timeout: 15_000 }).toBe("sharp");
+}
 async function latest(page: Page) {
   const l = await (await page.request.get(`${BASE}/ed/latest.json`)).json();
   return l as { sha: string; pages: number };
@@ -28,7 +45,7 @@ async function zonesOf(page: Page, n: number) {
   return (await (await page.request.get(`${BASE}/ed/${sha}/pages/${String(n).padStart(4, "0")}/zones.json`)).json()) as { zones: { id: string; article_id: string | null; title: string; url: string | null; rects: number[][] }[] };
 }
 
-test("open, swipe to page 3, tap a story zone: the site's own article opens", async ({ page, context }) => {
+test("open, swipe to page 3, tap a story zone: the story opens, and from it the site's own article", async ({ page, context }) => {
   // the publisher's site is not running here: answer for it so the popup URL is observable
   await context.route("http://127.0.0.1:8190/**", (r) => r.fulfill({ contentType: "text/html", body: "<title>article</title>" }));
   await page.goto("/#/latest/1");
@@ -47,13 +64,19 @@ test("open, swipe to page 3, tap a story zone: the site's own article opens", as
   for (const z of zs.slice(0, 3)) {
     const box = await sheetBox(page);
     const [x, y, w, h] = z.rects[0];
-    const popup = context.waitForEvent("page");
     await page.mouse.click(box.x + (x + w / 2) * box.width, box.y + (y + h / 2) * box.height);
+    await expect(page.getByTestId("story-sheet")).toBeVisible();
     await expect(page.locator(`.zone.hot[data-zone="${z.id}"]`).first()).toBeAttached();
+    const popup = context.waitForEvent("page");
+    await page.getByTestId("read-on-site").click();
     const p = await popup;
     await p.waitForLoadState();
     expect(p.url()).toBe(byId.get(z.article_id!)!.url);
     await p.close();
+    // closing the story leaves nothing highlighted on the page
+    await page.getByRole("button", { name: "Close" }).click();
+    await expect(page.getByTestId("story-sheet")).toHaveCount(0);
+    await expect(page.locator(".zone.hot, .mark")).toHaveCount(0);
   }
 });
 
@@ -66,8 +89,25 @@ test("double tap zooms through the image levels", async ({ page }) => {
   await page.mouse.click(cx, cy, { clickCount: 2, delay: 30 });
   await expect(stage).toHaveAttribute("data-level", "1600");
   await page.mouse.click(cx, cy, { clickCount: 2, delay: 30 });
-  await expect(stage).toHaveAttribute("data-level", "3200");
-  await expect(page.locator(".sheet img.hi")).toHaveAttribute("src", /w3200\.webp/);
+  await expect(stage).toHaveAttribute("data-zoom", "5.00");
+  await expectSharp(page);
+});
+
+test.describe("no page PDF", () => {
+  test.use({ serviceWorkers: "block" }); // so the made-up 404 below is what the reader gets
+  test("when the page PDF cannot be had, double tap still reaches the largest picture", async ({ page }) => {
+    await page.route("**/page.pdf", (r) => r.fulfill({ status: 404, body: "" }));
+    await page.goto("/#/latest/1");
+    const stage = page.getByTestId("stage");
+    await expect(stage).toHaveAttribute("data-level", "400");
+    const box = (await stage.boundingBox())!;
+    const cx = box.x + box.width / 2, cy = box.y + 150;
+    await page.mouse.click(cx, cy, { clickCount: 2, delay: 30 });
+    await expect(stage).toHaveAttribute("data-zoom", "2.50");
+    await page.mouse.click(cx, cy, { clickCount: 2, delay: 30 });
+    await expect(stage).toHaveAttribute("data-level", "3200");
+    await expect(page.locator(".sheet img.hi")).toHaveAttribute("src", /w3200\.webp/);
+  });
 });
 
 test("search finds a headline and jumps to its page", async ({ page }) => {
@@ -134,12 +174,15 @@ test("20 of 20 sampled taps open the right story", async ({ page, context }) => 
     const box = await sheetBox(page);
     // tap inside the zone's first rect, near its top-left so overlapping smaller zones are unlikely
     const [x, y, w, h] = z.rects[0];
-    const popup = context.waitForEvent("page");
     await page.mouse.click(box.x + (x + w / 2) * box.width, box.y + (y + h / 2) * box.height);
+    await expect(page.getByTestId("story-sheet")).toBeVisible();
+    const popup = context.waitForEvent("page");
+    await page.getByTestId("read-on-site").click();
     const p = await popup;
     await p.waitForLoadState();
     if (p.url() === byId.get(z.article_id!)!.url) ok++;
     await p.close();
+    await page.getByRole("button", { name: "Close" }).click();
   }
   expect(ok).toBe(20);
 });
@@ -187,3 +230,23 @@ test("embed mode shows only the cover", async ({ page }) => {
   await expect(page.getByTestId("cover")).toBeVisible();
   await expect(page.locator("header")).toHaveCount(0);
 });
+
+for (const device of [{ name: "phone", viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 }, { name: "desktop", viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false }]) {
+  const { name, ...use } = device;
+  test.describe(`sharp on zoom alone, ${name}`, () => {
+    test.use({ ...use, serviceWorkers: "block" });
+    test("zooming with + draws the page sharp at every step, without opening anything or leaving the tab", async ({ page }) => {
+      await page.goto("/#/latest/1");
+      await expectSharp(page);
+      for (const zoom of ["1.95", "3.81"]) {
+        for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Zoom in" }).click();
+        await expect(page.getByTestId("stage")).toHaveAttribute("data-zoom", zoom);
+        await expectSharp(page);
+      }
+      await expect(page.getByTestId("story-sheet")).toHaveCount(0);
+      // the page is drawn at its size, never stretched as a layer (the old cause of a soft page until the tab was left)
+      const css = await page.locator(".sheet").evaluate((e) => [getComputedStyle(e).transform, getComputedStyle(e).willChange]);
+      expect(css).toEqual(["none", "auto"]);
+    });
+  });
+}

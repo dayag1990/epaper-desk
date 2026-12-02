@@ -16,6 +16,7 @@
     "dev-server": "node scripts/dev-server.mjs"
   },
   "dependencies": {
+    "pdfjs-dist": "4.10.38",
     "preact": "10.25.4"
   },
   "devDependencies": {
