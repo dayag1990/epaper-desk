@@ -4,6 +4,7 @@
 Start: 2026-11-23 22:58 IST (2026-11-23 17:28 UTC) · Demo-ready target: 2026-11-25 22:58 IST (2026-11-25 17:28 UTC) · Contract deadline: 2026-11-26 22:58 IST (2026-11-26 17:28 UTC) · Hour: 0 of 48 · Block: FLOOR
 
 ## Done                (module · the check that passed)
+- OVERNIGHT v3 · W3 increment 1 DEPLOYED 2026-12-02 ~19:25 UTC (reader-only: apps/reader/dist rebuilt from main d2698b0; previous dist kept in scratchpad night/reader-dist-prev for rollback): zoom centred in 1.25x steps, date "Thursday, 3 December 2026", full paper name, no Editor/Admin links. Reader vitest 43/43, e2e 16/16 on main. Live gate (Chromium, WebKit 1440, iPhone 13 WebKit, Pixel 7 Chromium): loads, no Editor/Admin text or app links, 200/400 % centred and covering, pinch to 5.96 opens no story; screenshots scratchpad night/gate/shots/w3a. Frozen edition + thenpothigai fingerprints unchanged. Message 6 (A-H) received: W4 held until briefed with A; D/G/H sent to the W3 builder.
 - OVERNIGHT RUN v3 · **W1 DONE** (2026-12-02 ~18:15 UTC) · see OVERNIGHT.md (re-read it and this file after any restart)
   - Snapshot 20261202T172646Z, git tag pre-overnight, images epaper/*:pre-overnight.
   - Disk: tmp-ta containers, volume, network and two temp folders deleted (owner approval: build leftovers). 81.8 GB freed; 88 % -> 35 %. ops tests 87/87.
