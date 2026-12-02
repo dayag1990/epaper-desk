@@ -302,6 +302,13 @@ function lineTargets(items: readonly PageItem[]): Map<string, number> {
     else if (it.rank === "brief") out.set(it.id, crowd < 11 ? 1 : [2, 3, 2][brief++ % 3]!);
     else out.set(it.id, crowd <= 10 ? 1 : crowd >= 15.5 ? 3 : 2);
   }
+  // a page mixes lengths: the most crowded headline under the lead runs to three lines, the roomiest to one
+  const rest = items.filter((i) => out.has(i.id) && i.rank !== "lead").map((i) => ({ id: i.id, crowd: [...(i.text?.head ?? "")].length / (i.span ?? 3) })).sort((a, b) => a.crowd - b.crowd);
+  if (rest.length > 1) {
+    const most = rest[rest.length - 1]!;
+    if (![...out.values()].includes(3) && most.crowd > 11) out.set(most.id, 3);
+    if (![...out.values()].includes(1) && rest[0]!.crowd < 13) out.set(rest[0]!.id, 1);
+  }
   return out;
 }
 
@@ -351,13 +358,16 @@ export async function planTyped(engine: LayoutEngine, input: readonly Article[],
   async function headlines(spec: PageSpec, no: number, t: Template, b: Built, furniture: PageDoc["furniture"]): Promise<void> {
     const targets = lineTargets(b.items);
     const best = new Map<string, { hs: number; miss: number }>();
+    // the sizes to try for one story: its rank's own, and a few larger ones when it is meant to run to three lines in a narrow column
+    const sizes = (it: PageItem) => [...HS[it.rank ?? "minor"]!, ...(targets.get(it.id) === 3 && it.rank !== "lead" && (it.span ?? 3) <= 3 ? [1.28, 1.36, 1.44] : [])];
     for (let step = 0; step < 9; step++) {
-      const trial: Built = { shapes: b.shapes, items: b.items.map((it) => (targets.has(it.id) ? { ...it, hs: HS[it.rank ?? "minor"]![step] ?? 1 } : it)) };
+      if (step && [...targets.keys()].every((id) => (best.get(id)?.miss ?? 99) < 10)) break;
+      const trial: Built = { shapes: b.shapes, items: b.items.map((it) => { if (!targets.has(it.id)) return it; const z = sizes(it); return { ...it, hs: z[step] ?? 1 }; }) };
       await engine.load(docOf(spec, no, t, trial, furniture, t.body.start_px, 1), t, articles);
       evaluations++;
       const lines = await engine.lines();
       for (const [id, want] of targets) {
-        const hs = HS[b.items.find((i) => i.id === id)!.rank ?? "minor"]![step];
+        const hs = sizes(b.items.find((i) => i.id === id)!)[step];
         if (hs == null) continue;
         const got = lines.filter((l) => l.key === `${id}.head`).length;
         const miss = Math.abs(got - want) * 10 + step;
@@ -438,11 +448,11 @@ export async function planTyped(engine: LayoutEngine, input: readonly Article[],
             await headlines(sp, no, t, b, furniture);
             const s = await solve(sp, no, t, b, furniture);
             if (!best || s.score < best.s.score - 1e-9) best = { s, spec: sp };
-            if (s.score < 2) break;
+            if (s.score < 4 || seen.size >= 6) break;
           }
-          if (best && best.s.score < 2) break;
+          if (best && (best.s.score < 4 || seen.size >= 6)) break;
         }
-        if (best && best.s.score < 2) break;
+        if (best && (best.s.score < 4 || seen.size >= 6)) break;
       }
       const win = best!;
       if (win.s.fit.fill <= 1) {

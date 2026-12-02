@@ -63,3 +63,25 @@ older template) renders exactly as before. Every contract change is additive and
 `packages/core/test` (contracts, jump sync), `packages/layout/test/finish.test.ts` + `uneven.test.ts`, `packages/export/test/finish.test.ts` (PDF text, e-paper text layer, wrap in PDF = wrap in browser),
 `packages/idml/test/finish.test.ts`, `packages/epaper/test/finish.test.ts`, `apps/api/test/page-delete.test.ts`, `apps/editor/tests/finish.test.ts` and `apps/editor/e2e/finish.spec.ts` (Style control, mock mode).
 Pictures: `scripts/finish-shots.mts <dir> before|after` renders English, Tamil and Punjabi pages (and `-finish` variants with every block) and exports one PDF and one IDML.
+
+## Typed pages (W8)
+
+A page can carry a type, `page.type`: `front`, `news`, `city` or `feature`. A page **without** a type renders exactly as before (every new
+style is under `.page.pt`), so editions saved earlier do not change. Planner: `packages/layout/src/pages.ts` (`planTyped`), used by auto-plan for a
+template set whose `finish.page_types` is true (`broadsheet-en`), unless the request says `style: "plain"`, gives an explicit section order, or the
+feed dictates slots (layout hints). If typed planning fails the plain planner is used.
+
+- **Types** are chosen from the content; two neighbours never share one. Front: ears, teaser strip, date bar, one lead, briefs column, secondaries.
+  News: two or three mid-size stories (one tinted panel), briefs strip, advertisement. City: small stories. Feature: the long read with a large photo,
+  drop cap and a pull quote (a quote block, a quoted sentence, or a paragraph chosen by hand; never invented).
+- **Fill** comes from photo shapes; text stays at the start size or a little above. A typed page's re-fit starts from its own stored size and only steps down.
+- **Item fields** (all optional): `rank` (headline hierarchy and paragraph style `Story-head-lead` / `-second` / `-brief`), `stack` / `rows` (a column
+  of stories), `image.caption` / `image.credit`. Furniture: `ears`, `teasers`. Editor: "Story parts…" edits label, deck, byline, dateline, caption,
+  credit, and runs a story on to another page ("Continued on / from page N").
+- **Summary-only stories** (45 words or fewer) only ever go into briefs.
+- **Advertisements** are real text (`Ad-head`, `Ad-sub`, `Ad-body`, `Ad-label`). Without a list the paper advertises itself; no business is invented in
+  somebody's paper. The demo's fictional businesses are in `fixtures/demo-site/house-ads.json`.
+- **Demo copy edition:** `scripts/finish-copy-edition.mjs` (API only; an unpublished draft; the frozen edition is only read). File pictures and credits:
+  `fixtures/demo-site/finish-photos.json`. No cut-out is used: the free-licence pool has no suitable portrait, and a real stranger must not stand in for a
+  named person of the story.
+- **Not done:** narrow "headshot" crops (no portrait in the pool); typed pages for Tamil and Punjabi (not switched on, unreviewed).
