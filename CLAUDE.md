@@ -242,7 +242,7 @@ No commands for the owner to run: do it yourself, or put a button on the ops des
 
 All UI follows docs/DESIGN.md. New screens use the theme package only.
 
-The owner's words (section I; sections A, B, G and H, which it refers to, have not been received yet: see OVERNIGHT.md):
+The owner's words (section I). Sections A, B, G and H, which define Forme UI, are in OVERNIGHT.md (message 6) until docs/DESIGN.md carries them:
 
 - Sections A, B, G and H define "Forme UI". Every screen uses it, now and later: login, admin, editor, reader, and any new page, layout or feature. Every user sees the same look.
 - Build it once as a shared theme package: tokens (colours, type, spacing, rules, button shape) and components (button, toggle, chip, table row, panel, toolbar, top bar, status line, page thumbnail, form field, dialog, message). Screens import these. No one-off styles, no hard-coded colours or fonts in screens.
