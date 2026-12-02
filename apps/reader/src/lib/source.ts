@@ -1,3 +1,4 @@
+import { nameFromSlug } from "./date";
 import type { EditionInfo, EditionSource, PageInfo, ReaderConfig, TextPage, ZoneSet } from "./types";
 
 const join = (base: string, p: string) => base.replace(/\/+$/, "") + "/" + p.replace(/^\/+/, "");
@@ -58,8 +59,8 @@ export class StaticSource implements EditionSource {
   constructor(private base: string, private paper: string) {}
 
   async edition(): Promise<EditionInfo> {
-    const l = await getJson<{ sha: string; paper?: string; date: string; pages?: number }>(join(this.base, "latest.json"));
-    return { id: l.sha, paper: l.paper ?? this.paper, date: l.date, pages: l.pages ?? 0 };
+    const l = await getJson<{ sha: string; paper?: string; name?: string; date: string; pages?: number }>(join(this.base, "latest.json"));
+    return { id: l.sha, paper: l.name ?? nameFromSlug(l.paper ?? this.paper), date: l.date, pages: l.pages ?? 0 };
   }
 
   async pages(ed: EditionInfo): Promise<PageInfo[]> {

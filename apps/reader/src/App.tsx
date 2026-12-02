@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { openStream } from "@epaper/theme";
-import { TopBar, useAlertFeed, useAppLinks } from "@epaper/theme/react";
 import { Viewer } from "./Viewer";
 import { searchEdition, type Hit } from "./lib/search";
 import { editionChanged, eventsUrl, loadConfig, makeSource } from "./lib/source";
 import type { EditionInfo, EditionSource, PageInfo, ReaderConfig, TextPage, Zone, ZoneSet } from "./lib/types";
 import type { Rect } from "./lib/zones";
+import { longDate } from "./lib/date";
 import { zoneText } from "./lib/zones";
 
 const embed = new URLSearchParams(location.search).get("embed") === "1";
@@ -27,8 +27,6 @@ export function App() {
   const [src, setSrc] = useState<EditionSource | null>(null);
   const [cfg, setCfg] = useState<ReaderConfig | null>(null);
   const [bump, setBump] = useState(0); // counts "the edition changed on the server": reload its pages
-  const [me, setMe] = useState<{ name: string; email?: string; role: string } | null>(null);
-  const links = useAppLinks();
   const [data, setData] = useState<Data | null>(null);
   const [err, setErr] = useState("");
   const [soft, setSoft] = useState(false); // true: show the message as plain words, not as a fault
@@ -51,18 +49,6 @@ export function App() {
   }, []);
 
   useEffect(() => { loadConfig().then((c) => { setCfg(c); setSrc(makeSource(c)); }).catch((e) => { setSoft(!!e.friendly); setErr(String(e.message ?? e)); }); }, []);
-
-  // Staff who are signed in on this address see their name (the public never does). Any failure just means "not signed in".
-  useEffect(() => {
-    if (embed) return;
-    fetch("/v1/me", { credentials: "include", headers: { accept: "application/json" } })
-      .then((r) => (r.ok && (r.headers.get("content-type") ?? "").includes("json") ? r.json() : null))
-      .then((j) => { if (j?.user) setMe({ name: j.user.name || j.user.email || "You", email: j.user.email, role: j.role }); })
-      .catch(() => undefined);
-  }, []);
-  const owner = me?.role === "owner";
-  const feed = useAlertFeed(links.ops, owner);
-  const signOut = async () => { try { await fetch("/v1/auth/logout", { method: "POST", credentials: "include" }); } catch { /* the cookies are cleared by the server */ } location.assign(links.admin); };
 
   // The open edition refreshes by itself when it is re-exported, corrected or published again: the server tells us
   // (public live stream), and if that is blocked (or there is none) we look every 15 s.
@@ -143,6 +129,8 @@ export function App() {
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(""), 2500); return () => clearTimeout(t); }, [toast]);
   useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(""), 4000); return () => clearTimeout(t); }, [note]);
 
+  useEffect(() => { if (data) document.title = `${data.ed.paper} · ${longDate(data.ed.date)}`; }, [data?.ed.paper, data?.ed.date]);
+
   if (err && soft) return <div class="msg" role="status">{err}</div>;
   if (err) return <div class="msg" role="alert">Could not load the edition. Check your connection and try again.</div>;
   if (!data || !page) return <div class="msg">Loading…</div>;
@@ -155,24 +143,26 @@ export function App() {
     return (
       <button class="cover" data-testid="cover" onClick={open}
         onLoad={() => parent.postMessage({ type: "epaper:height", height: document.documentElement.scrollHeight }, "*")}>
-        <img src={data.pages[0].images[1600] ?? data.pages[0].images[400]} alt={`Front page, ${data.ed.date}`}
+        <img src={data.pages[0].images[1600] ?? data.pages[0].images[400]} alt={`Front page, ${longDate(data.ed.date)}`}
           onLoad={() => parent.postMessage({ type: "epaper:height", height: document.documentElement.scrollHeight }, "*")} />
-        <span class="cap">{data.ed.date} · {data.pages.length} pages · Open edition</span>
+        <span class="cap">{longDate(data.ed.date)} · {data.pages.length} pages · Open edition</span>
       </button>
     );
   }
 
   return (
-    <div class="app ep-app">
-      <TopBar app="reader" links={links} isOwner={owner} feed={feed} user={me} onSignOut={me ? signOut : undefined} />
+    <div class="app">
       <header>
-        <strong class="title">{data.ed.paper}</strong>
-        <span class="date">{data.ed.date}</span>
-        <span class="grow" />
+        <div class="masthead">
+          <h1 class="title">{data.ed.paper}</h1>
+          <time class="date" dateTime={data.ed.date}>{longDate(data.ed.date)}</time>
+        </div>
+        <div class="tools">
         <button aria-pressed={showAll} onClick={() => setShowAll(!showAll)} title="Show tappable stories">Stories</button>
         <button onClick={() => setSearchOpen(!searchOpen)} aria-label="Search">Search</button>
         {page.pdfUrl && <a class="btn" href={page.pdfUrl} target="_blank" rel="noopener">PDF</a>}
         {offline > 0 && <span class="badge" data-testid="offline-ready" title="Saved for offline">Offline ready</span>}
+        </div>
       </header>
       {searchOpen && (
         <div class="search">

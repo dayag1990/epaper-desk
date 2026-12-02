@@ -19,7 +19,7 @@ const fx = JSON.parse(readFileSync(join(root, "fixtures/english-15.json"), "utf8
 const articles = fx.articles.map((a) => ({ id: a.id, headline: a.headline, url: a.url }));
 const res = await buildEdition(join(root, "fixtures/edition-24p.pdf"), { outDir: join(out, "ed"), articles });
 const date = process.env.EDITION_DATE ?? "2026-11-18";
-writeFileSync(join(out, "ed/latest.json"), JSON.stringify({ sha: res.sha256, paper: "riverton-herald", date, pages: res.pageCount }));
+writeFileSync(join(out, "ed/latest.json"), JSON.stringify({ sha: res.sha256, paper: "riverton-herald", name: "The Riverton Herald", date, pages: res.pageCount }));
 console.log(`edition ${res.sha256.slice(0, 12)} pages=${res.pageCount} matched=${res.stats.matched}/${res.stats.stories}`);
 
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".webp": "image/webp", ".svg": "image/svg+xml", ".png": "image/png", ".pdf": "application/pdf", ".webmanifest": "application/manifest+json" };
