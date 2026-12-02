@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const fx = JSON.parse(readFileSync(resolve(here, "../../../fixtures/english-15.json"), "utf8"));
 const byId = new Map<string, { url: string; headline: string }>(fx.articles.map((a: any) => [a.id, a]));
-const BASE = "http://127.0.0.1:8185";
+const BASE = `http://127.0.0.1:${process.env.READER_PORT ?? 8185}`;
+const THIRD = `http://127.0.0.1:${process.env.THIRD_PARTY_PORT ?? 8186}`;
 
 async function sheetBox(page: Page) {
   const b = await page.locator(".sheet").boundingBox();
@@ -105,7 +106,7 @@ test("reload in airplane mode still shows the edition", async ({ page, context }
 });
 
 test("embed.js on a plain page shows the cover and opens the reader", async ({ page, context }) => {
-  await page.goto("http://127.0.0.1:8186/embed-test.html");
+  await page.goto(`${THIRD}/embed-test.html`);
   const frame = page.frameLocator("iframe[data-epaper-frame]");
   const cover = frame.getByTestId("cover");
   await expect(cover).toBeVisible();
@@ -114,7 +115,7 @@ test("embed.js on a plain page shows the cover and opens the reader", async ({ p
   const popup = context.waitForEvent("page");
   await cover.click();
   const p = await popup;
-  await expect(p).toHaveURL(/^http:\/\/127\.0\.0\.1:8185\/.*#\/latest\/1$/);
+  await expect(p).toHaveURL(new RegExp(`^${BASE.replace(/\./g, "\\.")}/.*#/latest/1$`));
   await expect(p.getByTestId("pageno")).toHaveText("Page 1 / 24");
 });
 
