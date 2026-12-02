@@ -5,6 +5,7 @@ import type { Proposal, SourceRow, TestResult } from "../types";
 import { caps } from "../lib/roles";
 import { confidenceWords, FIELD_WORDS, mappingToRows, rowsToMapping } from "../lib/words";
 import { FlashBar, Secret, useAction, useConfirm, useLoad } from "../ui";
+import { ImportPanel, useImports } from "./Import";
 
 const Samples = ({ items, title }: { items: Article[]; title: string }) => (
   <div className="samples" data-testid="samples">
@@ -98,20 +99,30 @@ export function Sources({ api, me }: ScreenProps) {
   const [secret, setSecret] = useState<string | null>(null);
   const { flash, busy, run } = useAction();
   const { ask, node } = useConfirm();
+  const imports = useImports(api, c.manageSources);
+  // on the public address only imports can be changed; the other sources are looked after on the server itself
+  const outside = !!imports.data?.public_address;
+  const manage = c.manageSources && !outside;
+  const own = data?.items.filter((s) => s.origin !== "import");
+  const changed = () => { imports.reload(); reload(); };
   return (
     <>
-      <div className="head"><h2>Sources</h2>{c.manageSources && !adding && <button className="primary" onClick={() => setAdding(true)}>Add a source</button>}</div>
+      <div className="head"><h2>Sources</h2>{manage && !adding && <button onClick={() => setAdding(true)}>Add a source</button>}</div>
       {error && <div className="flash bad" role="alert">{error}</div>}
       <FlashBar flash={flash} />
       {secret && <Secret title="New key" value={secret} onDone={() => setSecret(null)} />}
       {adding && <Wizard api={api} onCancel={() => setAdding(false)} onSaved={() => { setAdding(false); reload(); }} />}
-      {data && data.items.length === 0 && !adding && <p className="muted">No sources yet. {c.manageSources ? "Add one with the button above: paste a website address and we do the rest." : "An editor or owner can add one."}</p>}
+      {imports.error && <div className="flash bad" role="alert">{imports.error}</div>}
+      {imports.data && <ImportPanel api={api} info={imports.data} reload={changed} />}
+      {own && own.length === 0 && !adding && !imports.data && <p className="muted">No sources yet. {c.manageSources ? "Add one with the button above: paste a website address and we do the rest." : "An editor or owner can add one."}</p>}
+      {own && own.length > 0 && imports.data && <h3>Set up on the server</h3>}
       <ul className="list">
-        {data?.items.map((s) => (
+        {own?.map((s) => (
           <li key={s.id} className="card" data-testid="source">
             <div className="row between wrap"><strong>{s.name}</strong><span className="muted">{s.kind === "wordpress" ? "WordPress" : s.kind === "rss" ? "Feed" : s.kind === "scrape" ? "Web pages" : s.kind}</span></div>
             <p className={`health ${s.health.state}`}>{s.health.text}</p>
-            {c.manageSources && (
+            {outside && <p className="muted">Looked after on the server; it cannot be changed from here.</p>}
+            {manage && (
               <div className="row wrap">
                 <button disabled={busy} onClick={async () => { if (await run(() => api.syncSource(s.id), "Fetching started. Check back in a minute.")) reload(); }}>Sync now</button>
                 <button onClick={() => setEditing(editing === s.id ? null : s.id)}>Edit rules</button>

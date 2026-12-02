@@ -55,3 +55,8 @@ button.danger { box-shadow: inset 0 -4px 0 var(--proof); } button.link { border:
 @media (max-width: 480px) { .switcher { flex: 1 1 100%; } .switcher select { width: 100%; } }
 .switcher .bad { color: var(--text); border-left: 4px solid var(--proof); padding-left: .3rem; }
 @media (prefers-reduced-motion: reduce) { .scrim, button, .btn, .nav a, .page .bar i { animation: none; transition: none; } }
+/* login-only e-paper preview: the page picture with its tap areas on top */
+.sheet { position: relative; max-width: 48rem; margin: .6rem auto; border: 1px solid var(--line); background: var(--paper); }
+.sheet img { display: block; width: 100%; height: auto; }
+.sheet button.zone { position: absolute; min-height: 0; padding: 0; border: 2px solid transparent; background: transparent; }
+.sheet button.zone:hover:not(:disabled), .sheet button.zone:focus-visible { background: transparent; border-color: var(--link); }
