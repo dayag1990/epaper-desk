@@ -64,7 +64,7 @@ export class Api {
   overview = (id: string) => this.req<Overview>("GET", `/v1/admin/editions/${id}/overview`);
   autoplan = (id: string) => this.req<{ job_id: string }>("POST", `/v1/editions/${id}/autoplan`, {});
   approveAll = (id: string) => this.req<{ approved: number; skipped: number }>("POST", `/v1/admin/editions/${id}/approve-all`);
-  exportEdition = (id: string, format: "pdf_screen" | "cxml" | "idml", o: { build_epaper?: boolean } = {}) => this.req<{ id: string }>("POST", `/v1/editions/${id}/exports`, { format, ...o });
+  exportEdition = (id: string, format: "pdf_screen" | "cxml" | "idml" | "pdf_press", o: { build_epaper?: boolean } = {}) => this.req<{ id: string }>("POST", `/v1/editions/${id}/exports`, { format, ...o });
   publish = (readerId: string, at?: string, confirm_public?: boolean) => this.req<{ status: string }>("POST", `/v1/epaper/editions/${readerId}/publish`, { ...(at ? { at } : {}), ...(confirm_public ? { confirm_public } : {}) });
   rollback = (readerId: string) => this.req<{ rolled_back: "page" | "edition"; no?: number }>("POST", `/v1/epaper/editions/${readerId}/rollback`);
 

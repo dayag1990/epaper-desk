@@ -1,5 +1,5 @@
 import { PageDocSchema, type PageDoc } from "@epaper/core";
-import { exportScreenPdf, pageDocsToModel, toCXML, type EditionPage } from "@epaper/export";
+import { DEFAULT_PRINT_PROFILE, exportPressPdf, exportScreenPdf, loadPrintProfile, pageDocsToModel, toCXML, type EditionPage } from "@epaper/export";
 import { packEditionIdml, type PackedAsset } from "@epaper/idml";
 import { prisma } from "../db.js";
 import { articlesForRender, driver, day, edRef, emitWebhook, enqueue, loadArticles, storeFile, type JobCtx } from "../ctx.js";
@@ -11,7 +11,24 @@ import { editionFrozen } from "../frozen.js";
 
 const logLine = (msg: string) => ({ at: new Date().toISOString(), msg });
 
-/** Make one export: screen PDF (+ its D4 snapshot) or ContentXML, written once into the files store. Done exports are never redone. */
+/** An edition as the renderers need it: pages with their templates, and the stories with pictures inlined. Reads only (a "web" size may add a small copy of a picture). */
+export async function editionForRender(paper_id: string, edition_id: string, size: "web" | "original") {
+  const ed = await prisma.edition.findUniqueOrThrow({ where: { id: edition_id } });
+  const paper = await prisma.paper.findUniqueOrThrow({ where: { id: paper_id } });
+  const rows = await prisma.page.findMany({ where: { edition_id: ed.id, deleted_at: null }, orderBy: { no: "asc" } });
+  if (!rows.length) throw new Error("This edition has no pages.");
+  const templates = templateSet(ed.template_set);
+  const docs = rows.map((r) => PageDocSchema.parse(r.doc));
+  const pages: EditionPage[] = docs.map((doc, i) => ({ doc, template: templates.find((t) => t.id === doc.page.template) ?? templates.find((t) => t.id === rows[i]!.template_id) ?? templates[0]! }));
+  const ids = [...new Set(docs.flatMap((d) => d.items.map((i) => i.article_id).filter(Boolean) as string[]))];
+  const articles = await articlesForRender(paper_id, await loadArticles(paper_id, { ids }), { size });
+  return { ed, paper, pages, docs, articles };
+}
+
+/** The print profile a paper uses: its own setting (theme.print_profile), else the newspaper default. */
+export const printProfileFor = (paper: { theme: unknown }) => loadPrintProfile((paper.theme as { print_profile?: string } | null)?.print_profile || DEFAULT_PRINT_PROFILE);
+
+/** Make one export: screen PDF (+ its D4 snapshot), print PDF (+ pages zip and preflight report), ContentXML or IDML, written once into the files store. Done exports are never redone. The edition and its pages are only read. */
 export async function exportRun(e: Envelope, job: JobCtx) {
   const ex = await prisma.export.findFirst({ where: { id: e.payload.export_id, paper_id: e.paper_id } });
   if (!ex || ex.status === "done") return;
@@ -20,15 +37,7 @@ export async function exportRun(e: Envelope, job: JobCtx) {
   try {
     log.push(logLine("started"));
     await save("running");
-    const ed = await prisma.edition.findUniqueOrThrow({ where: { id: ex.edition_id } });
-    const paper = await prisma.paper.findUniqueOrThrow({ where: { id: e.paper_id } });
-    const rows = await prisma.page.findMany({ where: { edition_id: ed.id, deleted_at: null }, orderBy: { no: "asc" } });
-    if (!rows.length) throw new Error("This edition has no pages.");
-    const templates = templateSet(ed.template_set);
-    const docs = rows.map((r) => PageDocSchema.parse(r.doc));
-    const pages: EditionPage[] = docs.map((doc, i) => ({ doc, template: templates.find((t) => t.id === doc.page.template) ?? templates.find((t) => t.id === rows[i]!.template_id) ?? templates[0]! }));
-    const ids = [...new Set(docs.flatMap((d) => d.items.map((i) => i.article_id).filter(Boolean) as string[]))];
-    const articles = await articlesForRender(e.paper_id, await loadArticles(e.paper_id, { ids }), { size: ex.format === "pdf_screen" ? "web" : "original" });
+    const { ed, paper, pages, docs, articles } = await editionForRender(e.paper_id, ex.edition_id!, ex.format === "pdf_screen" ? "web" : "original");
 
     if (ex.format === "cxml") {
       const xml = toCXML(pageDocsToModel(docs as PageDoc[], articles));
@@ -47,6 +56,32 @@ export async function exportRun(e: Envelope, job: JobCtx) {
         if (!ep) ep = await prisma.epEdition.create({ data: { paper_id: e.paper_id, date: ed.date, source: "export", export_id: ex.id, edition_id: ed.id, pdf_key: pdf.key, pdf_hash: pdf.hash, status: "building" } });
         await enqueue("epaper.build", e.paper_id, { ep_edition_id: ep.id }, `build:${ep.id}`);
       }
+    } else if (ex.format === "pdf_press") {
+      const profile = printProfileFor(paper);
+      const progress = async (msg: string, pct: number) => {
+        const last = log[log.length - 1];
+        if (last?.msg === msg) last.pct = Math.max(pct, last.pct ?? 0);
+        else log.push({ ...logLine(msg), pct });
+        await save("running");
+      };
+      let chain = Promise.resolve();
+      const r = await pool.withBrowser((browser) => exportPressPdf({ paper: paper.slug, date: day(ed.date), pages, articles, browser, profile, onProgress: (m, p) => (chain = chain.then(() => progress(m, p).then(() => {}))) }));
+      await chain;
+      const file = await storeFile(e.paper_id, "print", "pdf", r.edition.bytes);
+      const zip = await storeFile(e.paper_id, "print-pages", "zip", r.zip.bytes);
+      const report = await storeFile(e.paper_id, "preflight", "pdf", r.report.bytes);
+      const ppis = r.preflight.pages.map((p) => p.min_ppi).filter((v): v is number => v !== null);
+      const inks = r.preflight.pages.map((p) => p.max_ink_pct).filter((v): v is number => v !== null);
+      const failed = [...r.preflight.pages.flatMap((p) => p.rules.filter((x) => !x.pass).map((x) => `Page ${p.page}, ${x.label}: ${x.detail}`)), ...(r.pass ? [] : r.preflight.edition_problems.slice(0, 3).map((x) => `Whole edition, ${x}`))].slice(0, 20);
+      log.push({
+        ...logLine(`Print PDF written: ${pages.length} pages, ${profile.standard}, preflight ${r.pass ? "passed" : "NOT passed"}, ${r.elapsed_ms} ms`),
+        press: {
+          pass: r.pass, profile: profile.name, standard: profile.standard,
+          max_ink_pct: inks.length ? Math.max(...inks) : null, min_ppi: ppis.length ? Math.min(...ppis) : null,
+          zip_key: zip.key, zip_name: r.zip.name, report_key: report.key, report_name: r.report.name, failed,
+        },
+      });
+      await save("done", { file_key: file.key, file_name: r.edition.name, finished_at: new Date() });
     } else if (ex.format === "idml") {
       const snap = await pool.withEngine((eng) => eng.snapshot(edRef(ed.id), pages, articles));
       // pictures: the originals in the files store, named by asset id inside Links/

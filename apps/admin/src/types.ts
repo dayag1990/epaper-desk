@@ -10,7 +10,8 @@ export interface TestResult { ok: boolean; count: number; articles: Article[]; e
 export interface ArticleRow { id: string; headline: string; section: string; priority: number; url: string; lang: string; source_id: string; published_at: string; hidden: boolean; summary_only?: boolean; data: Partial<Article> & Record<string, unknown> }
 export interface EditionRow { id: string; name: string; date: string; status: string; rev: number; origin?: string | null; frozen?: boolean }
 export interface PageRow { id: string; no: number; fit_pct: number | null; status: string }
-export interface ExportRow { id: string; format: string; status: string; url: string | null }
+export interface PressInfo { pass: boolean; progress: number; message: string; zip_url: string | null; report_url: string | null; max_ink_pct: number | null; min_ppi: number | null; failed: string[]; stale?: boolean }
+export interface ExportRow { id: string; format: string; status: string; url: string | null; press?: PressInfo }
 export interface Overview { origin?: string | null; frozen?: boolean; plan_error?: string | null; stories?: { chosen: number; left_out: number } | null; public_now?: { id: string; date: string; frozen: boolean } | null; id: string; date: string; name: string; status: string; pages: PageRow[]; exports: ExportRow[]; reader: { id: string; status: string; version: number; publish_at: string | null } | null }
 export interface PaperView { id: string; slug: string; name: string; lang: string; script: string; page_w_mm: number; page_h_mm: number; tz: string; domain: string | null; ai: { configured: boolean; enabled: boolean; switch: boolean; reason: string | null } }
 export interface Member { user_id: string; role: Role; name: string; email: string; you: boolean }

@@ -4,6 +4,7 @@ import { audit, requireRole, WRITE_ROLES } from "../auth.js";
 import { notFound } from "../errors.js";
 import { enqueue } from "../lib/enqueue.js";
 import { assertOpen, editionFrozen, editionIdFrozen } from "../lib/frozen.js";
+import { pressView } from "../lib/press.js";
 import type { App } from "./types.js";
 
 const Id = z.object({ id: z.string().uuid() });
@@ -30,7 +31,11 @@ export function adminEditionRoutes(app: App) {
       stories: meta ? { chosen: meta.article_ids?.length ?? 0, left_out: (meta.left_out ?? 0) + (plan?.unplaced?.length ?? 0) } : null,
       public_now: live[0] ? { id: live[0].id, date: day(live[0].date), frozen: live[0].edition_id ? await editionIdFrozen(live[0].edition_id) : false } : null,
       pages: pages.map((g) => ({ id: g.id, no: g.no, fit_pct: g.fit_pct, status: g.status })),
-      exports: [...latest.values()].map((e) => ({ id: e.id, format: e.format, status: e.status, url: e.file_key ? `/v1/exports/${e.id}/download` : null })),
+      exports: [...latest.values()].map((e) => ({
+        id: e.id, format: e.format, status: e.status, url: e.file_key ? `/v1/exports/${e.id}/download` : null,
+        // a print file is out of date once any page was saved after it was asked for
+        ...(e.format === "pdf_press" ? { press: { ...pressView(e), stale: pages.some((g) => g.updated_at > e.created_at) } } : {}),
+      })),
       reader: ep ? { id: ep.id, status: ep.status, version: ep.version, publish_at: ep.publish_at } : null,
     };
   });

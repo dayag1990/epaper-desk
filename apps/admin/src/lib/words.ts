@@ -57,7 +57,16 @@ export const EDITION_WORDS: Record<string, string> = { draft: "Draft", planning:
 export const PAGE_WORDS: Record<string, string> = { draft: "Draft", approved: "Approved" };
 export const READER_WORDS: Record<string, string> = { building: "Building the reader copy", ready: "Ready to publish", scheduled: "Scheduled", published: "Live for readers", failed: "Could not be built" };
 export const EXPORT_WORDS: Record<string, string> = { queued: "Waiting", running: "Working", done: "Ready", failed: "Failed" };
-export const FORMAT_WORDS: Record<string, string> = { pdf_screen: "PDF", cxml: "ContentXML", idml: "InDesign (IDML)", pdf_press: "Press PDF" };
+export const FORMAT_WORDS: Record<string, string> = { pdf_screen: "PDF", cxml: "ContentXML", idml: "InDesign (IDML)", pdf_press: "Print PDF" };
+
+export type PrintPart = "pdf" | "pages" | "report";
+/** The print buttons' words. A file that has not passed every preflight rule is never called press-ready. */
+export function printLabels(e: { status: string; press?: { pass: boolean; stale?: boolean } } | undefined): Record<PrintPart, string> {
+  const ready = e?.status === "done" && e.press?.pass === true && !e.press.stale;
+  return { pdf: ready ? "Print PDF (press-ready)" : "Print PDF (preflight pending)", pages: "Per-page PDFs (zip)", report: "Preflight report" };
+}
+export const printUrl = (e: { status: string; url: string | null; press?: { zip_url: string | null; report_url: string | null; stale?: boolean } } | undefined, part: PrintPart): string | null =>
+  !e || e.status !== "done" || e.press?.stale ? null : part === "pdf" ? e.url : part === "pages" ? e.press?.zip_url ?? null : e.press?.report_url ?? null;
 
 /** The one thing to do next on an edition, in plain words. */
 export function nextStep(o: Overview): string {

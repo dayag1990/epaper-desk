@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { caps, parseScreen, screensFor } from "../src/lib/roles";
-import { ApiError, checkDate, confidenceWords, fillTone, fillWords, isBusy, mappingToRows, nextStep, plainError, publishWarning, rowsToMapping, tomorrow } from "../src/lib/words";
+import { ApiError, checkDate, confidenceWords, fillTone, fillWords, isBusy, mappingToRows, nextStep, plainError, printLabels, printUrl, publishWarning, rowsToMapping, tomorrow } from "../src/lib/words";
 import { Api } from "../src/api";
 import type { Overview } from "../src/types";
 
@@ -108,5 +108,17 @@ describe("imported editions", () => {
     expect(publishWarning(o({ public_now: { id: "f", date: "2026-12-03", frozen: true } }))).toMatch(/take the place of the 2026-12-03 demo edition/);
     expect(publishWarning(o({ date: "2026-12-01", public_now: { id: "f", date: "2026-12-03", frozen: true } }))).toMatch(/still be shown the 2026-12-03 demo edition first/);
     expect(publishWarning(o({ public_now: null }))).toMatch(/public reader/);
+  });
+});
+
+describe("print PDF buttons", () => {
+  const done = { status: "done", url: "u", press: { pass: true, zip_url: "z", report_url: "r" } };
+  it("says press-ready only for a finished file that passed and is up to date", () => {
+    expect(printLabels(done).pdf).toBe("Print PDF (press-ready)");
+    for (const e of [undefined, { status: "running" }, { status: "done", press: { pass: false } }, { status: "done", press: { pass: true, stale: true } }]) expect(printLabels(e).pdf).toBe("Print PDF (preflight pending)");
+  });
+  it("offers the three files, and none while out of date", () => {
+    expect([printUrl(done, "pdf"), printUrl(done, "pages"), printUrl(done, "report")]).toEqual(["u", "z", "r"]);
+    expect(printUrl({ ...done, press: { ...done.press, stale: true } }, "pdf")).toBeNull();
   });
 });

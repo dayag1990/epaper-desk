@@ -307,6 +307,7 @@ describe("the frozen edition", () => {
     // downloads that change nothing in it still work
     const dl = await app.inject({ method: "POST", url: `/v1/editions/${edId}/exports`, headers: as("own", {}), payload: { format: "pdf_screen", build_epaper: false } });
     expect(dl.statusCode).toBe(202);
+    for (const format of ["pdf_press", "idml", "cxml"]) expect((await app.inject({ method: "POST", url: `/v1/editions/${edId}/exports`, headers: as("own", {}), payload: { format } })).statusCode, format).toBe(202);
     await app.close();
   });
 });

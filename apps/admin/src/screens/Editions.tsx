@@ -4,6 +4,7 @@ import type { Overview } from "../types";
 import { caps } from "../lib/roles";
 import { checkDate, publishWarning, EDITION_WORDS, EXPORT_WORDS, FORMAT_WORDS, fillTone, fillWords, isBusy, nextStep, PAGE_WORDS, READER_WORDS, tomorrow } from "../lib/words";
 import { FlashBar, useAction, useConfirm, useLoad } from "../ui";
+import { PrintExports } from "./PrintExports";
 
 function Detail({ api, id, me }: Pick<ScreenProps, "api" | "me"> & { id: string }) {
   const c = caps(me.role);
@@ -59,6 +60,8 @@ function Detail({ api, id, me }: Pick<ScreenProps, "api" | "me"> & { id: string 
           {[pdf, cxml, idml].filter(Boolean).map((e) => <li key={e!.id} data-testid="export">{FORMAT_WORDS[e!.format] ?? e!.format}: {EXPORT_WORDS[e!.status] ?? e!.status} {e!.url && <a href={e!.url} download>Download</a>}</li>)}
         </ul>
       )}
+
+      {o.pages.length > 0 && o.status !== "planning" && <PrintExports key={id} api={api} edition={id} row={o.exports.find((e) => e.format === "pdf_press")} canMake={c.workEditions} busy={busy} run={run} reload={reload} />}
 
       <h4>Readers</h4>
       <p data-testid="reader-status">{o.reader ? `${READER_WORDS[o.reader.status] ?? o.reader.status}${o.reader.version > 1 ? ` · version ${o.reader.version}` : ""}` : "No reader copy yet. Making the PDF builds it."}</p>
