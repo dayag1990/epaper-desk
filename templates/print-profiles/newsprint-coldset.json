@@ -1,0 +1,21 @@
+{
+  "name": "newsprint-coldset",
+  "label": "Newsprint, coldset web offset",
+  "standard": "PDF/X-1a:2001",
+  "icc": {
+    "name": "WAN-IFRAnewspaper26v5",
+    "file": "WAN-IFRAnewspaper26v5.icc",
+    "sha256": "3ae7593c724a5c021ce1de3b99980acbfdba5acc6632d0e2147acb1c6580cd5a",
+    "condition": "Coldset web offset on newsprint, WAN-IFRAnewspaper26v5 (dot gain 26%)",
+    "registry": "http://www.color.org"
+  },
+  "max_ink_pct": 220,
+  "image_ppi": 200,
+  "min_image_ppi": 150,
+  "min_hairline_pt": 0.3,
+  "neutral_chroma": 0.08,
+  "full_black_lum": 0.3,
+  "bleed_mm": 0,
+  "marks": { "crop": false, "registration": false },
+  "ink_check_dpi": 100
+}

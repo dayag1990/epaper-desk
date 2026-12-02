@@ -11,9 +11,12 @@
     "test": "vitest run",
     "pretest:e2e": "pnpm --filter @epaper/core run build && pnpm --filter @epaper/epaper run build",
     "test:e2e": "playwright test",
+    "pree2e": "pnpm --filter @epaper/core run build && pnpm --filter @epaper/epaper run build",
+    "e2e": "playwright test",
     "dev-server": "node scripts/dev-server.mjs"
   },
   "dependencies": {
+    "pdfjs-dist": "4.10.38",
     "preact": "10.25.4"
   },
   "devDependencies": {

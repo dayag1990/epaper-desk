@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { openStream } from "@epaper/theme";
-import { TopBar, useAlertFeed, useAppLinks } from "@epaper/theme/react";
 import { Viewer } from "./Viewer";
 import { searchEdition, type Hit } from "./lib/search";
 import { editionChanged, eventsUrl, loadConfig, makeSource } from "./lib/source";
 import type { EditionInfo, EditionSource, PageInfo, ReaderConfig, TextPage, Zone, ZoneSet } from "./lib/types";
 import type { Rect } from "./lib/zones";
+import { longDate } from "./lib/date";
 import { zoneText } from "./lib/zones";
 
 const embed = new URLSearchParams(location.search).get("embed") === "1";
@@ -27,20 +27,19 @@ export function App() {
   const [src, setSrc] = useState<EditionSource | null>(null);
   const [cfg, setCfg] = useState<ReaderConfig | null>(null);
   const [bump, setBump] = useState(0); // counts "the edition changed on the server": reload its pages
-  const [me, setMe] = useState<{ name: string; email?: string; role: string } | null>(null);
-  const links = useAppLinks();
   const [data, setData] = useState<Data | null>(null);
   const [err, setErr] = useState("");
   const [soft, setSoft] = useState(false); // true: show the message as plain words, not as a fault
   const [route, setRoute] = useState(parseHash());
   const [sheet, setSheet] = useState<{ zone: Zone; lines: string[] } | null>(null);
-  const [toast, setToast] = useState("");
   const [note, setNote] = useState(""); // plain notices (not "Opening: ...")
   const [q, setQ] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [marks, setMarks] = useState<Rect[]>([]);
   const [showAll, setShowAll] = useState(false);
   const [offline, setOffline] = useState(0);
+  const [ready, setReady] = useState(false); // the first page picture is on screen: the rest of the edition may be fetched
+  const wanted = useRef(new Set<string>()); // pages whose zones and text were asked for
   const dataRef = useRef<Data | null>(null);
   dataRef.current = data;
 
@@ -51,18 +50,6 @@ export function App() {
   }, []);
 
   useEffect(() => { loadConfig().then((c) => { setCfg(c); setSrc(makeSource(c)); }).catch((e) => { setSoft(!!e.friendly); setErr(String(e.message ?? e)); }); }, []);
-
-  // Staff who are signed in on this address see their name (the public never does). Any failure just means "not signed in".
-  useEffect(() => {
-    if (embed) return;
-    fetch("/v1/me", { credentials: "include", headers: { accept: "application/json" } })
-      .then((r) => (r.ok && (r.headers.get("content-type") ?? "").includes("json") ? r.json() : null))
-      .then((j) => { if (j?.user) setMe({ name: j.user.name || j.user.email || "You", email: j.user.email, role: j.role }); })
-      .catch(() => undefined);
-  }, []);
-  const owner = me?.role === "owner";
-  const feed = useAlertFeed(links.ops, owner);
-  const signOut = async () => { try { await fetch("/v1/auth/logout", { method: "POST", credentials: "include" }); } catch { /* the cookies are cleared by the server */ } location.assign(links.admin); };
 
   // The open edition refreshes by itself when it is re-exported, corrected or published again: the server tells us
   // (public live stream), and if that is blocked (or there is none) we look every 15 s.
@@ -92,22 +79,42 @@ export function App() {
         const ed = await src.edition(route.date);
         const pages = await src.pages(ed);
         if (dead) return;
+        wanted.current.clear();
         setData({ ed, pages, zones: {}, text: {} });
-        const urls = pages.flatMap((p) => [p.zonesUrl, p.textUrl, p.images[400], p.images[1600]].filter(Boolean) as string[]);
-        precache(urls, setOffline).catch(() => {});
-        if (embed) return;
-        // zones and text for every page: needed for search and cheap (small json)
-        await Promise.all(pages.map(async (p) => {
-          const [z, t] = await Promise.all([src.zones(p).catch(() => undefined), src.text(p).catch(() => null)]);
-          if (dead) return;
-          setData((d) => d && d.ed.id === ed.id ? { ...d, zones: { ...d.zones, [p.no]: z }, text: { ...d.text, [p.no]: t } } : d);
-        }));
       } catch (e: any) { if (!dead) { setSoft(!!e.friendly); setErr(String(e.message ?? e)); } }
     })();
     return () => { dead = true; };
   }, [src, route.date, bump]);
 
   const pageNo = data ? Math.min(Math.max(route.page, 1), data.pages.length || 1) : 1;
+
+  // zones and text of one page (small json): needed to tap a story and to search
+  const fetchPage = (ed: EditionInfo, p: PageInfo) => {
+    const key = `${ed.id}:${ed.version ?? 0}:${ed.date}:${p.id}`;
+    if (!src || wanted.current.has(key)) return;
+    wanted.current.add(key);
+    Promise.all([src.zones(p).catch(() => undefined), src.text(p).catch(() => null)]).then(([z, t]) => {
+      if (!z) wanted.current.delete(key); // ask again next time
+      setData((d) => d && d.ed.id === ed.id ? { ...d, zones: { ...d.zones, [p.no]: z }, text: { ...d.text, [p.no]: t } } : d);
+    });
+  };
+  // the page being read comes first
+  useEffect(() => { const p = data?.pages[pageNo - 1]; if (data && p && !embed) fetchPage(data.ed, p); }, [data?.pages, pageNo]);
+  // a picture that never arrives must not hold the rest back for ever
+  useEffect(() => { if (!data || ready) return; const t = setTimeout(() => setReady(true), 8000); return () => clearTimeout(t); }, [data?.pages, ready]);
+  // everything else only once the first page is on screen, so it never competes with it
+  useEffect(() => {
+    if (!data || !(ready || searchOpen) || embed) return;
+    for (const p of data.pages) fetchPage(data.ed, p);
+  }, [data?.pages, ready, searchOpen]);
+  useEffect(() => {
+    if (!data || !ready) return;
+    const pages = data.pages;
+    const urls = [...pages.map((p) => p.zonesUrl), ...pages.map((p) => p.textUrl), ...pages.map((p) => p.images[400]), ...pages.map((p) => p.images[1600])].filter(Boolean) as string[];
+    // a short head start for the sharp layer of the page being read
+    const t = setTimeout(() => { precache(urls, setOffline).catch(() => {}); }, embed ? 0 : 2000);
+    return () => clearTimeout(t);
+  }, [data?.pages, ready]);
   const go = (n: number) => {
     if (!data) return;
     const c = Math.min(Math.max(n, 1), data.pages.length);
@@ -119,7 +126,7 @@ export function App() {
       if ((e.target as HTMLElement)?.tagName === "INPUT") return;
       if (e.key === "ArrowRight") go(pageNo + 1);
       if (e.key === "ArrowLeft") go(pageNo - 1);
-      if (e.key === "Escape") setSheet(null);
+      if (e.key === "Escape") closeStory();
     };
     addEventListener("keydown", k);
     return () => removeEventListener("keydown", k);
@@ -130,18 +137,15 @@ export function App() {
 
   const hits = useMemo(() => !data || !q ? [] : searchEdition(data.pages.map((p) => ({ page: p.no, text: data.text[p.no] ?? null, zones: data.zones[p.no]?.zones ?? [] })), q), [data, q]);
 
+  // a tap opens the story here; the story is highlighted only while it is open
   const onZone = (z: Zone) => {
-    if (z.url) {
-      setToast(z.title);
-      const w = window.open(z.url, "_blank");
-      if (w) w.opener = null; else setSheet({ zone: z, lines: [] });
-      return;
-    }
     const t = page ? data?.text[page.no] : null;
-    setSheet({ zone: z, lines: t ? zoneText(t, z) : [] });
+    setMarks([]); setSheet({ zone: z, lines: t ? zoneText(t, z) : [] });
   };
-  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(""), 2500); return () => clearTimeout(t); }, [toast]);
+  const closeStory = () => { setSheet(null); setMarks([]); };
   useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(""), 4000); return () => clearTimeout(t); }, [note]);
+
+  useEffect(() => { if (data) document.title = `${data.ed.paper} · ${longDate(data.ed.date)}`; }, [data?.ed.paper, data?.ed.date]);
 
   if (err && soft) return <div class="msg" role="status">{err}</div>;
   if (err) return <div class="msg" role="alert">Could not load the edition. Check your connection and try again.</div>;
@@ -155,24 +159,26 @@ export function App() {
     return (
       <button class="cover" data-testid="cover" onClick={open}
         onLoad={() => parent.postMessage({ type: "epaper:height", height: document.documentElement.scrollHeight }, "*")}>
-        <img src={data.pages[0].images[1600] ?? data.pages[0].images[400]} alt={`Front page, ${data.ed.date}`}
+        <img src={data.pages[0].images[1600] ?? data.pages[0].images[400]} alt={`Front page, ${longDate(data.ed.date)}`}
           onLoad={() => parent.postMessage({ type: "epaper:height", height: document.documentElement.scrollHeight }, "*")} />
-        <span class="cap">{data.ed.date} · {data.pages.length} pages · Open edition</span>
+        <span class="cap">{longDate(data.ed.date)} · {data.pages.length} pages · Open edition</span>
       </button>
     );
   }
 
   return (
-    <div class="app ep-app">
-      <TopBar app="reader" links={links} isOwner={owner} feed={feed} user={me} onSignOut={me ? signOut : undefined} />
+    <div class="app">
       <header>
-        <strong class="title">{data.ed.paper}</strong>
-        <span class="date">{data.ed.date}</span>
-        <span class="grow" />
-        <button aria-pressed={showAll} onClick={() => setShowAll(!showAll)} title="Show tappable stories">Stories</button>
-        <button onClick={() => setSearchOpen(!searchOpen)} aria-label="Search">Search</button>
-        {page.pdfUrl && <a class="btn" href={page.pdfUrl} target="_blank" rel="noopener">PDF</a>}
+        <div class="masthead">
+          <h1 class="title">{data.ed.paper}</h1>
+          <time class="date" dateTime={data.ed.date}>{longDate(data.ed.date)}</time>
+        </div>
+        <div class="tools">
+        <button class="ep-btn" aria-pressed={showAll} onClick={() => setShowAll(!showAll)} title="Show tappable stories">Stories</button>
+        <button class="ep-btn" onClick={() => setSearchOpen(!searchOpen)} aria-label="Search">Search</button>
+        {page.pdfUrl && <a class="ep-btn" href={page.pdfUrl} target="_blank" rel="noopener">PDF</a>}
         {offline > 0 && <span class="badge" data-testid="offline-ready" title="Saved for offline">Offline ready</span>}
+        </div>
       </header>
       {searchOpen && (
         <div class="search">
@@ -188,17 +194,16 @@ export function App() {
         </div>
       )}
       <main>
-        <Viewer page={page} zones={zones} marks={marks} showAll={showAll}
-          onSwipe={(d) => go(pageNo + d)} onZone={onZone} onEmpty={() => setSheet(null)} />
-        <button class="nav prev" aria-label="Previous page" disabled={pageNo <= 1} onClick={() => go(pageNo - 1)}>‹</button>
-        <button class="nav next" aria-label="Next page" disabled={pageNo >= data.pages.length} onClick={() => go(pageNo + 1)}>›</button>
-        {toast && <div class="toast" role="status">Opening: {toast}</div>}
+        <Viewer page={page} zones={zones} marks={marks} showAll={showAll} open={sheet?.zone.id ?? null}
+          onSwipe={(d) => go(pageNo + d)} onZone={onZone} onEmpty={closeStory} onShown={() => setReady(true)} />
+        <button class="ep-btn nav prev" aria-label="Previous page" disabled={pageNo <= 1} onClick={() => go(pageNo - 1)}>‹</button>
+        <button class="ep-btn nav next" aria-label="Next page" disabled={pageNo >= data.pages.length} onClick={() => go(pageNo + 1)}>›</button>
         {note && <div class="toast note" role="status" data-testid="note">{note}</div>}
         {sheet && (
           <aside class="story" data-testid="story-sheet">
-            <button class="x" aria-label="Close" onClick={() => setSheet(null)}>×</button>
+            <button class="ep-btn x" aria-label="Close" onClick={closeStory}>×</button>
             <h2>{sheet.zone.title}</h2>
-            {sheet.zone.url && <p><a href={sheet.zone.url} target="_blank" rel="noopener">Read on site</a></p>}
+            {sheet.zone.url && <p><a data-testid="read-on-site" href={sheet.zone.url} target="_blank" rel="noopener">Read on the website</a></p>}
             {sheet.lines.length ? sheet.lines.map((l, i) => <p key={i}>{l}</p>) : !sheet.zone.url && <p class="none">No text available for this story.</p>}
           </aside>
         )}
@@ -206,7 +211,7 @@ export function App() {
       <nav class="strip" aria-label="Pages" data-testid="strip">
         {data.pages.map((p) => (
           <button key={p.no} class={p.no === pageNo ? "on" : ""} aria-label={`Page ${p.no}`} aria-current={p.no === pageNo} onClick={() => go(p.no)}>
-            <img loading="lazy" src={p.images[400]} alt="" draggable={false} /><i>{p.no}</i>
+            <img loading="lazy" src={ready ? p.images[400] : undefined} alt="" draggable={false} /><i>{p.no}</i>
           </button>
         ))}
       </nav>

@@ -199,9 +199,8 @@ describe("Tamil demo on the real stack (project tmp-ta)", () => {
     expect(list.json.items.filter((i: any) => i.format === "idml")).toHaveLength(2);
   }, 300_000);
 
-  it("the press PDF still says plainly that it is not built", async () => {
+  it("the print PDF can be asked for", async () => {
     const r = await call("POST", `/v1/editions/${editionId}/exports`, { cookie: ana, body: { format: "pdf_press" } });
-    expect(r.status).toBe(501);
-    expect(r.json.message).toMatch(/phase 2/);
+    expect(r.status).toBe(202);
   });
 });

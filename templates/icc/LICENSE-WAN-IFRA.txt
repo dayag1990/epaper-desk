@@ -1,0 +1,16 @@
+WAN-IFRAnewspaper26v5.icc
+
+Copyright tag inside the profile file: "Copyright X-Rite, Inc."
+Publisher: WAN-IFRA, https://wan-ifra.org/wpf/icc/
+
+Terms as published by WAN-IFRA (the same wording is the "IFRA" licence in the Debian/Ubuntu package
+icc-profiles 2.1):
+
+  "Downloading of the standard profile is free of charge and without restriction. No technical guarantee for
+  the smooth functioning of the profiles in the different IT environments can be given."
+
+  "These profiles are meant for newspaper process only." WAN-IFRA states it is not responsible for colour
+  mismatch or quality issues caused by wrong implementation.
+
+No explicit grant to modify or redistribute the file is stated. The file is used unaltered. Every print PDF
+embeds it unaltered as the PDF/X output intent, which is the use the profile is published for.

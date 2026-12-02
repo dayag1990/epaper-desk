@@ -23,6 +23,8 @@
     "@epaper/layout": "workspace:*",
     "pdf-lib": "1.17.1",
     "playwright": "1.49.1",
-    "sharp": "0.33.5"
+    "sharp": "0.33.5",
+    "@epaper/theme": "workspace:*",
+    "jszip": "3.10.1"
   }
 }
