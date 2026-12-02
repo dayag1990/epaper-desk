@@ -64,9 +64,12 @@ describe("cut-out (rule-based, no AI)", () => {
   });
 
   it("every demo image cuts out inside 10 s without error", async () => {
-    for (const f of readdirSync(site + "img")) {
+    // pictures in sub-folders (the Punjabi stand-ins in img/pa) are demo images too
+    const files = (readdirSync(site + "img", { recursive: true }) as string[]).filter((f) => f.endsWith(".jpg"));
+    expect(files.length).toBeGreaterThanOrEqual(9);
+    for (const f of files) {
       const t0 = performance.now();
-      const r = await new RuleCutoutProvider().cut(demo(f.replace(".jpg", "")));
+      const r = await new RuleCutoutProvider().cut(demo(f.slice(0, -4)));
       expect(performance.now() - t0).toBeLessThan(10000);
       expect(r.confidence).toBeGreaterThanOrEqual(0);
     }
@@ -130,8 +133,8 @@ describe("ingest", () => {
     const thumb = a.files.find((f) => f.kind === "thumb")!, web = a.files.find((f) => f.kind === "web")!;
     expect(thumb.key).toMatch(/\/thumb\/[0-9a-f]{64}\.webp$/);
     expect(Math.max(thumb.width, thumb.height)).toBe(400);
-    expect(Math.max(web.width, web.height)).toBe(1200); // never upscaled past the 1200 px original
-    expect(a.meta.px).toEqual([1200, 800]);
+    expect(Math.max(web.width, web.height)).toBe(1600); // the web copy is capped at 1600 px of a 3600 px original
+    expect(a.meta.px).toEqual([3600, 2400]);
     expect(a.meta.focal).toEqual([0.5, 0.5]);
   });
   it("duplicates share one hash (stored once by key)", async () => {

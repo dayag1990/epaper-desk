@@ -24,7 +24,7 @@
 	reverse_proxy api:8100 {
 		flush_interval -1
 		# set here, replacing anything the caller sends: the only paper readable on the public names, and its address
-		header_up X-Public-Papers thenpothigai
+		header_up X-Public-Papers riverton-herald
 		header_up X-Public-Origin https://paper.formedesk.com
 	}
 }
@@ -56,13 +56,24 @@ paper.formedesk.com {
 		path /
 		not query paper=*
 	}
-	redir @home /?paper=thenpothigai 302
+	redir @home /?paper=riverton-herald 302
+	# every other paper does not exist here
+	@otherpaper {
+		query paper=*
+		not query paper=riverton-herald
+	}
+	handle @otherpaper {
+		respond 404
+	}
 	handle /v1/public/* {
 		import publicapi
 	}
 	# demo only: the stand-in news site of this paper, so a tapped story opens
-	handle_path /demo-site-ta/* {
-		reverse_proxy demo-site-ta:8190
+	handle_path /demo-site/* {
+		reverse_proxy demo-site:8190
+	}
+	handle /demo-site-ta/* {
+		respond 404
 	}
 	handle {
 		root * /srv/reader
