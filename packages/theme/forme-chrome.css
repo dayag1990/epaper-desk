@@ -9,7 +9,7 @@ html.forme {
   --radius: 0; --font: var(--fm-font); --font-head: var(--fm-font); --motion: var(--fm-motion);
 }
 html.forme body, html.forme .ep-app { font-family: var(--fm-font); }
-html.forme h1, html.forme .shell h2, html.forme .shell h3, html.forme .shell h4 { font-weight: 800; }
+html.forme :is(.shell, .center) h1, html.forme .shell h2, html.forme .shell h3, html.forme .shell h4 { font-weight: 800; }
 /* buttons: the one shape; primary black, secondary white with a black border */
 html.forme :is(button, .btn, .ep-btn):not(.fm-btn, .fm-thumb, .fm-rowlink, .link, .rowbtn, .zone, .tab, .hnd, .quiet, .ep-bell > button) {
   min-height: 44px; border: 1.5px solid var(--fm-black); border-radius: var(--fm-radius); background: var(--fm-white); color: var(--fm-black); font-weight: 600; box-shadow: none; }
@@ -56,14 +56,14 @@ html.forme .login details { margin: .4rem 0; }
 html.forme .login summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; text-decoration: underline; }
 html.forme .login > button { width: 100%; }
 html.forme .pages .page { border: 0; border-bottom: 1px solid var(--fm-hairline); border-radius: 0; }
-html.forme .sheet { border: 1px solid var(--fm-black); }
-html.forme .sheet button.zone { border: 2px solid transparent; border-radius: 0; background: transparent; }
-html.forme .sheet button.zone:hover:not(:disabled), html.forme .sheet button.zone:focus-visible { border-color: var(--fm-cyan); }
+html.forme .shell .sheet { border: 1px solid var(--fm-black); }
+html.forme .shell .sheet button.zone { border: 2px solid transparent; border-radius: 0; background: transparent; }
+html.forme .shell .sheet button.zone:hover:not(:disabled), html.forme .shell .sheet button.zone:focus-visible { border-color: var(--fm-cyan); }
 /* tables and wide lists scroll inside their own box */
-html.forme table { max-width: 100%; }
+html.forme .shell table { max-width: 100%; }
 /* editor chrome (never the page itself) */
 html.forme .app > .top, html.forme .bar2 { background: var(--fm-white); border-bottom: 1px solid var(--fm-hairline); }
-html.forme .title { font-weight: 800; }
+html.forme .app > .top > .title { font-weight: 800; }
 html.forme .tab { min-height: 44px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: transparent; color: var(--fm-black); }
 html.forme .tab.on { border-bottom-color: var(--fm-cyan); }
 html.forme .tab.over, html.forme .tab.over.on { box-shadow: none; background: var(--fm-magenta); }
@@ -76,6 +76,9 @@ html.forme :is(.save.offline, .save.error) { border-bottom: 0; background: var(-
 html.forme .save.unsaved { border-bottom: 0; background: var(--fm-yellow); padding: 0 .3rem; }
 html.forme .err { border-left: 0; background: var(--fm-magenta); padding: 0 .4rem; }
 html.forme .pv { box-shadow: none; outline: 1px solid var(--fm-black); }
+/* The newspaper page inherits nothing new from the Forme chrome: anything on it without a font of its own keeps the
+   face it had before, so line breaks stay the same as in the PDF. */
+html.forme .pv { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Tamil", "Noto Sans Gurmukhi", "Noto Sans Devanagari", sans-serif; } /* design-check: page */
 html.forme .pv .story:focus-visible { outline-color: var(--fm-cyan); }
 html.forme .selframe { outline: 3px solid var(--fm-cyan); box-shadow: none; }
 html.forme .hnd { border-color: var(--fm-cyan); border-radius: 0; }
@@ -86,7 +89,7 @@ html.forme :is(.dropmark, .dragghost, .ghost) { border-color: var(--fm-cyan); ba
 html.forme .ghost span { background: var(--fm-cyan); color: var(--fm-black); border-radius: 0; font-family: var(--fm-font); }
 html.forme .tool { border-top: 1px solid var(--fm-black); }
 html.forme .tool .grp > span { color: var(--fm-secondary); }
-html.forme .panel { border-left: 1px solid var(--fm-black); }
+html.forme aside.panel { border-left: 1px solid var(--fm-black); }
 html.forme .focal .dot { border: 3px solid var(--fm-white); outline: 2px solid var(--fm-cyan); box-shadow: none; }
 html.forme .styleinsp { background: var(--fm-white); color: var(--fm-black); border: 1px solid var(--fm-cyan); border-radius: 0; box-shadow: none; font-family: var(--fm-font); }
 html.forme .styleinsp small { color: var(--fm-secondary); }

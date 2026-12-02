@@ -18,3 +18,15 @@ describe("Forme design check (docs/DESIGN.md)", () => {
     expect((problems("apps/x/src/a.tsx", 'const s = { color: "#abc", borderRadius: "4px" };') as string[]).length).toBe(2);
   });
 });
+
+describe("the switch cannot reach the newspaper page", () => {
+  it("no rule of forme-chrome.css starts from a bare element or a class the page canvas uses", async () => {
+    const fs = await import("node:fs");
+    const css = fs.readFileSync(new URL("../forme-chrome.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    // class names the page renderer writes (packages/layout), and elements a printed page uses
+    const page = /^(\.(page|sheet|mast|name|tag|strip|grid|story|head|sub|byline|body|kicker|fig|cap|credit|jump|inner|cutout|cutbox|cutcap|empty)\b|(h[1-6]|p|div|span|article|figure|img|table)\b)/;
+    const selectors = [...css.matchAll(/([^{}]+)\{/g)].flatMap((m) => m[1]!.split(/,(?![^(]*\))/)).map((x) => x.trim()).filter((x) => x.startsWith("html.forme "));
+    expect(selectors.length).toBeGreaterThan(20);
+    expect(selectors.filter((x) => page.test(x.slice("html.forme ".length)))).toEqual([]);
+  });
+});

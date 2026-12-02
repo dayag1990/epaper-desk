@@ -26,7 +26,7 @@ export default defineConfig({
       { find: /^@epaper\/theme\/react$/, replacement: `${themeSrc}/react.tsx` },
       { find: /^@epaper\/theme\/theme\.css$/, replacement: themeCss },
       { find: /^@epaper\/theme\/forme$/, replacement: `${themeSrc}/forme.tsx` },
-      { find: /^@epaper\/theme\/(forme(-chrome)?\.css)$/, replacement: theme("$1") },
+      { find: /^@epaper\/theme\/(forme(-chrome)?\.css)$/, replacement: forme ? theme("$1") : theme("forme-off.css") }, // off: nothing of Forme reaches the editor document
       { find: /^@epaper\/theme$/, replacement: `${themeSrc}/index.ts` },
     ],
   },
