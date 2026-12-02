@@ -4,6 +4,13 @@
 Start: 2026-11-23 22:58 IST (2026-11-23 17:28 UTC) · Demo-ready target: 2026-11-25 22:58 IST (2026-11-25 17:28 UTC) · Contract deadline: 2026-11-26 22:58 IST (2026-11-26 17:28 UTC) · Hour: 0 of 48 · Block: FLOOR
 
 ## Done                (module · the check that passed)
+- 2026-12-02 evening · client demo prep (owner), PAPER read as thenpothigai:
+  - LIVE: https://app.formedesk.com (editor + admin), https://paper.formedesk.com (reader, thenpothigai only); Let's Encrypt certificates valid to 2027-03-02; HTTP redirects to HTTPS; 8100-8102 on localhost; ops desk has no public name (SSH tunnel, RUNBOOK "Public names"). formedesk.com NOT served: its A record is 2.57.91.91 (not this server).
+  - Security: forced password change for temporary passwords, wrong-password limits (429 after 5), Secure/HttpOnly cookies, HSTS, /docs /internal /readyz /fixtures answer 404 publicly, server-side fetching and raw jobs refused publicly, both @riverton.example accounts locked.
+  - Checks on the public names with temporary accounts (disabled afterwards): 35 PASS (sign-in, forced change, refusals, headline edit on punjabi-demo saved + in the PDF + undone, thenpothigai PDF export 8 pages, reader, tapped story, other papers 404) + client editor view 6 PASS with no writes. Outside fetch of the reader API and /healthz: 200 with valid TLS.
+  - thenpothigai after the work: settings, sources, articles, editions, pages unchanged (fingerprint). The test PDF export added ONE UNPUBLISHED e-paper draft (dcf38f62, "ready"); the published edition is the same.
+  - Tests: api 68, editor 45, admin 14, theme 13, reader 23 pass; ops 86 of 87: "all green on a healthy fake stack" fails because the real disk is 87 % (amber).
+  - STILL RED: off-box backups refused since 16:23 UTC (last good 16:09). Client login NOT yet created (owner runs scripts/create-client.sh).
 - 2026-12-02 after the server reboot · lead:
   - All 10 live containers up; editor, admin, readers answer 200, ops 302. No cron jobs exist for this project: the backup container schedules itself.
   - **RED: off-box backups.** Last good push 16:09 UTC (snapshot 495fbd3d). 16:23 UTC push refused: "The bucket key works but the bucket refuses this folder (Access Denied)". The read-only restore drill at 16:18 was refused the same way. Cause not established: needs the owner to check the key and Caps & Alerts in Backblaze.
@@ -105,6 +112,8 @@ Start: 2026-11-23 22:58 IST (2026-11-23 17:28 UTC) · Demo-ready target: 2026-11
   Fixed on the way: red masthead tagline overlapped "The Riverton Herald" (flex fix in packages/layout css); scripts rehearse.mjs and demo-load.mjs kept only the first Set-Cookie (login now sets two cookies).
 
 ## WAITING ON OWNER    (what · why · what is stubbed meanwhile)
+- Before the client demo · run scripts/create-client.sh <client email>; set your own login with scripts/create-admin.sh
+- DNS: point formedesk.com (A record) at 84.247.190.109 · then switch on caddy/apex.caddy.off
 - Backblaze · check the application key (bucket / folder limits) and Caps & Alerts · off-box pushes refused since 2026-12-02 16:23 UTC
 - Disk clean-up approval · list in the 2026-12-02 entry · nothing deleted yet
 - Ops desk first-time setup + TOTP enrolment · until then the shared sign-in only reaches the setup page · the desk's own login is unchanged

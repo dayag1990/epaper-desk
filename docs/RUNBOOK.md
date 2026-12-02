@@ -141,3 +141,20 @@ Where the numbers come from: `restic backup` always lists keys, locks, snapshots
 The backup service keeps a **ledger** (`/srv/epaper/b2-ledger.json`, one record per UTC day) with these costs rounded up (8/4/10 per push, 800/400/40 for the clean-up, 4/120/40 for the restore check) and a limit of 1,800 per class. The clean-up and the restore check are reserved until they have run, so a bad day cannot starve them. A push that would break the limit is not sent: the status line says "paused until 00:00 UTC to stay under the daily request limit" and shows the counts (`bk ledger show` prints them). The restore check refuses a second run on the same UTC day (`DRILL_AGAIN=1` overrides, at about 120 reads). With a paid plan, raise the limit (`B2_DAY_LIMIT`) and set `PUSH_INTERVAL=60`.
 
 **Demo-phase limit:** the off-box copy can be up to about 15 minutes behind (plus the time a push takes). If this server is lost, up to 15 minutes of the last work (new files, and the database changes since the last push) may be gone. On this server the WAL archive is every 30 seconds, so a crash of the database alone loses nothing.
+
+
+## Public names (since 2026-12-02)
+
+| Address | What it is |
+|---|---|
+| https://app.formedesk.com | editor and admin console |
+| https://paper.formedesk.com | reader (only `thenpothigai` can be read here) |
+| formedesk.com | not served yet: its DNS record still points elsewhere. When `dig +short A formedesk.com` shows only 84.247.190.109: `mv caddy/apex.caddy.off caddy/apex.on.caddy` and restart the `epaper-caddy` container |
+
+- Only ports 22, 80 and 443 are open. 8100, 8101, 8102 listen on the server itself only.
+- **The ops desk has no public name.** From a computer or a phone SSH app: `ssh -L 8101:127.0.0.1:8101 epaper@84.247.190.109`, then open http://localhost:8101 .
+- Switched off on the public address (use the tunnel with `-L 8100:127.0.0.1:8100`): changing or syncing sources, the source wizard, raw jobs, API keys, adding or changing people, webhooks.
+- Wrong passwords: 5 per address and account in 15 minutes, 20 per address, 30 per account per hour. A restart of the api container clears the counts.
+- Client login: `scripts/create-client.sh their@email` in your own SSH session. The temporary password shows once and must be changed at first sign-in. Run it again to reset it.
+- Your own login: the `@riverton.example` accounts were locked on 2026-12-02 (random passwords, thrown away). `scripts/create-admin.sh` sets a password you type.
+- Frozen papers: `ops/frozen-papers`. The rehearsal and demo-load scripts refuse them. `scripts/paper-fingerprint.sh <paper>` before and after a deploy shows whether anything changed.
