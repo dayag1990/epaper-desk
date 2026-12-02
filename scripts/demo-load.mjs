@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Loads the English demo into a RUNNING stack through the public API, exactly as an owner would:
 // wizard -> source -> sync (15 articles) -> edition -> auto-plan (4 pages) -> screen PDF -> e-paper -> publish.
+// --no-publish: do everything up to the built (unpublished) e-paper, for a paper the public must not see.
 // Safe to re-run: the source, the edition and the e-paper edition are reused when they already exist.
 // Usage: node scripts/demo-load.mjs [--site http://demo-site:8190] [--paper riverton-herald] [--api http://127.0.0.1:8100]
 //   Beat 8 (their Punjabi ContentXML, same engine):
@@ -19,6 +20,7 @@ const MIN = Number(arg("--min", "15"));
 const SRCNAME = arg("--name", "Riverton Herald (demo site)");
 const CXML = arg("--cxml", null); // a Typefi ContentXML file: its text goes into the source (no site, no wizard)
 const IMGBASE = arg("--image-base", null); // where the ContentXML picture refs (100.jpg ...) can be fetched from, as the api container sees it
+const NOPUBLISH = process.argv.includes("--no-publish"); // stop when the e-paper is built: nothing becomes public
 const FEED = process.argv.includes("--feed"); // ingest the site's RSS feed itself (reachable inside the compose network)
 const DATE = arg("--date", new Date().toISOString().slice(0, 10));
 let password = process.env.SEED_OWNER_PASSWORD;
@@ -102,6 +104,8 @@ const ep = await until("the e-paper edition", async () => {
   return e?.status === "ready" || e?.status === "published" ? e : null;
 });
 step(7, `e-paper ready (${secs()})`);
+
+if (NOPUBLISH) { console.log(`\nStopped before publishing (--no-publish): the e-paper edition ${ep.id} is built and not public.`); process.exit(0); }
 
 r = await call("POST", `/v1/epaper/editions/${ep.id}/publish`, {});
 if (r.status !== 200) fail("publish failed", r);
