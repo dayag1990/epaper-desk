@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Gesture } from "./lib/gesture";
+import { Sharp } from "./Sharp";
 import { fitGeom, fitView, MAX_ZOOM, pan, pinch, reframe, stepZoom, zoomAt, clampView, type Geom, type Pt, type View } from "./lib/view";
 import { hitTest, levelForZoom, type Rect } from "./lib/zones";
 import type { PageInfo, Zone } from "./lib/types";
@@ -9,13 +10,20 @@ interface Props {
   zones: Zone[];
   marks: Rect[];
   showAll: boolean;
+  /** the story whose panel is open: it alone is highlighted */
+  open: string | null;
   onSwipe(dir: 1 | -1): void;
   onZone(z: Zone): void;
   onEmpty(): void;
+  /** the first picture of this page is on screen (or could not be had): other downloads may start */
+  onShown(): void;
 }
-const DOUBLE_MS = 320, DOUBLE_PX = 30, TAP_WAIT = 260;
+const DOUBLE_MS = 400, DOUBLE_PX = 30, TAP_WAIT = 300;
+const SHARP_FROM = 1600;
+/** A reader who asked the phone to save data gets the sharp layer only on zooming in. */
+const saveData = () => !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
 
-export function Viewer({ page, zones, marks, showAll, onSwipe, onZone, onEmpty }: Props) {
+export function Viewer({ page, zones, marks, showAll, open, onSwipe, onZone, onEmpty, onShown }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const aspect = page.image.w / page.image.h;
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -26,8 +34,9 @@ export function Viewer({ page, zones, marks, showAll, onSwipe, onZone, onEmpty }
   const v = raw.page === page.id ? clampView(raw, g) : fitView(g);
   const vr = useRef(v); vr.current = v;
   const setV = (n: View) => { vr.current = n; setRaw({ ...n, page: page.id }); };
-  const [hot, setHot] = useState<string | null>(null);
   const [hiLoaded, setHiLoaded] = useState<string>("");
+  const [shown, setShown] = useState<string>(""); // page id whose first picture is in
+  const [noVector, setNoVector] = useState<string>(""); // page id whose PDF could not be drawn: pictures only
   const gesture = useRef(new Gesture());
   const taps = useRef({ last: { t: 0, x: 0, y: 0 }, timer: 0 });
 
@@ -47,12 +56,16 @@ export function Viewer({ page, zones, marks, showAll, onSwipe, onZone, onEmpty }
     prev.current = g;
     if (before && (before.W !== g.W || before.H !== g.H) && raw.page === page.id) setV(reframe(raw, before, g));
   }, [size.w, size.h]);
-  useEffect(() => { setHot(null); forgetTap(); gesture.current.reset(); setRaw({ s: 1, x: 0, y: 0, page: page.id }); return forgetTap; }, [page.id]);
+  useEffect(() => { forgetTap(); gesture.current.reset(); setRaw({ s: 1, x: 0, y: 0, page: page.id }); return forgetTap; }, [page.id]);
 
   const levels = Object.keys(page.images).map(Number);
   const dpr = typeof devicePixelRatio === "number" ? devicePixelRatio : 1;
-  const level = levels.length ? levelForZoom(v.s, g.pw, dpr, levels) : 0;
   const lowest = Math.min(...levels);
+  const vector = page.vectorUrl && noVector !== page.id ? page.vectorUrl : null;
+  // with the sharp layer the largest picture is never needed: the type comes from the PDF
+  const pictures = vector ? levels.filter((l) => l <= SHARP_FROM) : levels;
+  const level = levels.length ? levelForZoom(v.s, g.pw, dpr, pictures.length ? pictures : levels) : 0;
+  const seen = () => { setShown(page.id); onShown(); };
   const hiUrl = page.images[level];
 
   const stagePt = (e: { clientX: number; clientY: number }): Pt => { const r = box.current!.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
@@ -61,7 +74,7 @@ export function Viewer({ page, zones, marks, showAll, onSwipe, onZone, onEmpty }
     const view = vr.current, gm = gr.current;
     const fx = (p.x - view.x) / (gm.pw * view.s), fy = (p.y - view.y) / (gm.ph * view.s);
     const z = fx >= 0 && fx <= 1 && fy >= 0 && fy <= 1 ? hitTest(zones, fx, fy) : null;
-    if (z) { setHot(z.id); onZone(z); } else { setHot(null); onEmpty(); }
+    if (z) onZone(z); else onEmpty();
   };
 
   const down = (e: PointerEvent) => {
@@ -86,6 +99,7 @@ export function Viewer({ page, zones, marks, showAll, onSwipe, onZone, onEmpty }
     const t = taps.current, p = end.p, now = e.timeStamp;
     if (t.last.t && now - t.last.t < DOUBLE_MS && Math.hypot(p.x - t.last.x, p.y - t.last.y) < DOUBLE_PX) {
       forgetTap();
+      onEmpty(); // a slow double tap may have opened a story with its first touch
       const s = vr.current.s;
       setV(zoomAt(vr.current, s < 2 ? 2.5 : s < 4.5 ? 5 : 1, p, gr.current));
     } else {
@@ -125,7 +139,7 @@ export function Viewer({ page, zones, marks, showAll, onSwipe, onZone, onEmpty }
   }, []);
   const setRef = useRef(setV); setRef.current = setV;
 
-  const zoomBtn = (dir: 1 | -1) => { forgetTap(); setHot(null); setV(stepZoom(vr.current, dir, gr.current)); };
+  const zoomBtn = (dir: 1 | -1) => { forgetTap(); setV(stepZoom(vr.current, dir, gr.current)); };
   const rectStyle = (r: readonly number[]) => ({ left: `${r[0] * 100}%`, top: `${r[1] * 100}%`, width: `${r[2] * 100}%`, height: `${r[3] * 100}%` });
 
   return (
@@ -134,14 +148,17 @@ export function Viewer({ page, zones, marks, showAll, onSwipe, onZone, onEmpty }
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}>
         {/* sized, not CSS-scaled: the browser then draws the picture from its source at the size shown */}
         <div class="sheet" style={{ left: v.x, top: v.y, width: g.pw * v.s, height: g.ph * v.s }}>
-          <img class="base" src={page.images[lowest]} alt={`Page ${page.no}`} draggable={false} />
+          <img class="base" src={page.images[lowest]} alt={`Page ${page.no}`} draggable={false} onLoad={seen} onError={seen} />
           {level !== lowest && (
             <img class="hi" src={hiUrl} draggable={false} alt="" style={{ opacity: hiLoaded === hiUrl ? 1 : 0 }}
               onLoad={() => setHiLoaded(hiUrl)} />
           )}
+          {vector && (
+            <Sharp key={page.id} url={vector} view={v} geom={g} dpr={dpr} on={size.w > 0 && (v.s > 1 || (shown === page.id && !saveData()))} onFail={() => setNoVector(page.id)} />
+          )}
           <div class="zones">
             {zones.map((z) => z.rects.map((r, i) => (
-              <div key={z.id + i} class={"zone" + (showAll ? " all" : "") + (hot === z.id ? " hot" : "")}
+              <div key={z.id + i} class={"zone" + (showAll ? " all" : "") + (open === z.id ? " hot" : "")}
                 data-zone={z.id} style={rectStyle(r)} />
             )))}
             {marks.map((r, i) => <div key={"m" + i} class="mark" style={rectStyle(r)} />)}
@@ -150,8 +167,8 @@ export function Viewer({ page, zones, marks, showAll, onSwipe, onZone, onEmpty }
       </div>
       {/* beside the stage, not inside it: a press here is never a touch on the page */}
       <div class="zoombtns">
-        <button aria-label="Zoom in" disabled={v.s >= MAX_ZOOM - 0.001} onClick={() => zoomBtn(1)}>+</button>
-        <button aria-label="Zoom out" disabled={v.s <= 1} onClick={() => zoomBtn(-1)}>−</button>
+        <button class="ep-btn" aria-label="Zoom in" disabled={v.s >= MAX_ZOOM - 0.001} onClick={() => zoomBtn(1)}>+</button>
+        <button class="ep-btn" aria-label="Zoom out" disabled={v.s <= 1} onClick={() => zoomBtn(-1)}>−</button>
       </div>
     </div>
   );

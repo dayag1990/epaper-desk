@@ -20,7 +20,8 @@ self.addEventListener("activate", (e) => {
   })());
 });
 
-const isImage = (u) => /\.(webp|jpe?g|png|pdf)(\?|$)/.test(u.pathname);
+// pictures and page PDFs never change under the same address (the API's picture addresses have no file ending)
+const isImage = (u) => /\.(webp|jpe?g|png|pdf)(\?|$)/.test(u.pathname) || /\/v1\/public\/pages\/[^/]+\/(image\/\d+|pdf)$/.test(u.pathname);
 
 self.addEventListener("fetch", (e) => {
   const req = e.request;
@@ -62,17 +63,22 @@ self.addEventListener("message", (e) => {
   e.waitUntil((async () => {
     const cache = await caches.open(DATA);
     let n = 0;
-    await Promise.all(e.data.urls.map(async (u) => {
-      try {
-        const req = new Request(u);
-        if (!(await cache.match(req))) {
-          const res = await fetch(req);
-          if (!(res.ok || res.type === "opaque")) return;
-          await cache.put(req, res);
-        }
-        n++;
-      } catch { /* offline or missing: skip */ }
-    }));
+    const queue = [...e.data.urls];
+    // three at a time: saving the edition must leave room on a phone's line for what the reader is doing
+    const worker = async () => {
+      for (let u = queue.shift(); u; u = queue.shift()) {
+        try {
+          const req = new Request(u);
+          if (!(await cache.match(req))) {
+            const res = await fetch(req);
+            if (!(res.ok || res.type === "opaque")) continue;
+            await cache.put(req, res);
+          }
+          n++;
+        } catch { /* offline or missing: skip */ }
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
     src?.postMessage({ type: "edition-cached", count: n });
   })());
 });

@@ -17,6 +17,8 @@ export interface PageInfo {
   zonesUrl: string;
   textUrl: string | null;
   pdfUrl: string | null;
+  /** the one-page PDF the sharp layer is drawn from (null: pictures only) */
+  vectorUrl: string | null;
 }
 
 /** Everything the reader needs from an edition. Two implementations: HTTP API and static folder. */
