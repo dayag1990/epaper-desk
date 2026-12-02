@@ -40,6 +40,8 @@ main{position:relative;flex:1;min-width:0}
 .zoombtns .fm-btn.fit{font-size:14px}
 .fm-btn.edge{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:64px;padding:0;font-size:28px}
 .edge.prev{left:8px}.edge.next{right:8px}
+/* beside an open panel on a tablet the page is narrow: leave it clear */
+@media (max-width:899px){.middle:has(.panel) .edge{display:none}}
 
 /* page strip */
 .pagebar{background:var(--fm-white);border-top:1px solid var(--fm-black)}
@@ -103,6 +105,8 @@ main{position:relative;flex:1;min-width:0}
 .phone .strip{flex-wrap:wrap;justify-content:center;max-height:55dvh;overflow:auto}
 .phone .strip img{height:120px}
 .phone .middle{position:static}
+/* a row under the page, not a column over its last column of type */
+.phone .zoombtns{flex-direction:row}
 .phone main{position:absolute;inset:0}
 .phone .panel,.phone .panel.story{position:absolute;inset:0;width:auto;z-index:10;border:0;padding-top:env(safe-area-inset-top)}
 
