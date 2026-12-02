@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "preact/hooks";
-import { covers, regionFor, type Region } from "./lib/region";
+import { covers, regionFor, visibleRect, type Region } from "./lib/region";
 import { drawRegion } from "./lib/vector";
 import type { Geom, View } from "./lib/view";
 
@@ -23,6 +23,8 @@ export function Sharp({ url, view, geom, dpr, on, onFail }: Props) {
   const fail = useRef(onFail); fail.current = onFail;
   useEffect(() => {
     if (!on || !geom.W || !geom.H) return;
+    const seen = visibleRect(view, geom);
+    if (seen.w < 1 || seen.h < 1) return; // the facing page of a spread, moved right out of view
     if (drawn.current && covers(drawn.current, view, geom, dpr)) return;
     const stop = new AbortController();
     const t = setTimeout(async () => {

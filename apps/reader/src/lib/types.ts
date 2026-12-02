@@ -11,6 +11,8 @@ export interface EditionInfo { id: string; paper: string; date: string; pages: n
 export interface PageInfo {
   id: string;
   no: number;
+  /** the page's section, when the source knows it */
+  section?: string;
   image: { w: number; h: number };
   /** image level width -> url */
   images: Record<number, string>;
@@ -25,6 +27,8 @@ export interface PageInfo {
 export interface EditionSource {
   /** Newest edition, or the one on `date` (YYYY-MM-DD). */
   edition(date?: string): Promise<EditionInfo>;
+  /** The dates with a published edition, newest first (for the date picker). */
+  dates(): Promise<string[]>;
   pages(ed: EditionInfo): Promise<PageInfo[]>;
   zones(page: PageInfo): Promise<ZoneSet>;
   text(page: PageInfo): Promise<TextPage | null>;

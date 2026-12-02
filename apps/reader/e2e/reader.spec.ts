@@ -74,7 +74,7 @@ test("open, swipe to page 3, tap a story zone: the story opens, and from it the 
     expect(p.url()).toBe(byId.get(z.article_id!)!.url);
     await p.close();
     // closing the story leaves nothing highlighted on the page
-    await page.getByRole("button", { name: "Close" }).click();
+    await page.getByRole("button", { name: "Back to page" }).click();
     await expect(page.getByTestId("story-sheet")).toHaveCount(0);
     await expect(page.locator(".zone.hot, .mark")).toHaveCount(0);
   }
@@ -103,7 +103,7 @@ test.describe("no page PDF", () => {
     const box = (await stage.boundingBox())!;
     const cx = box.x + box.width / 2, cy = box.y + 150;
     await page.mouse.click(cx, cy, { clickCount: 2, delay: 30 });
-    await expect(stage).toHaveAttribute("data-zoom", "2.50");
+    await expect(stage).toHaveAttribute("data-level", "1600");
     await page.mouse.click(cx, cy, { clickCount: 2, delay: 30 });
     await expect(stage).toHaveAttribute("data-level", "3200");
     await expect(page.locator(".sheet img.hi")).toHaveAttribute("src", /w3200\.webp/);
@@ -123,7 +123,7 @@ test("search finds a headline and jumps to its page", async ({ page }) => {
   expect(target).not.toBeNull();
   await page.getByPlaceholder("Search this edition").fill(target!.title.slice(0, 24));
   const hit = page.getByTestId("hits").locator("button").first();
-  await expect(hit).toContainText(`p.${target!.no}`);
+  await expect(hit).toContainText(`Page ${target!.no}`);
   await hit.click();
   await expect(page.getByTestId("pageno")).toHaveText(`Page ${target!.no} / 24`);
 });
@@ -182,7 +182,7 @@ test("20 of 20 sampled taps open the right story", async ({ page, context }) => 
     await p.waitForLoadState();
     if (p.url() === byId.get(z.article_id!)!.url) ok++;
     await p.close();
-    await page.getByRole("button", { name: "Close" }).click();
+    await page.getByRole("button", { name: "Back to page" }).click();
   }
   expect(ok).toBe(20);
 });
