@@ -160,11 +160,13 @@ export async function preflightPage(input: PreflightInput, raw: Buffer, opens?: 
       const body = a.body;
       const share = body && body.glyphs ? body.black / body.glyphs : 0;
       const bad: string[] = [];
+      const wordless = !a.glyphs && input.source_text !== undefined && !input.source_text.trim();
       if (a.fourColourBlack) bad.push(`${a.fourColourBlack} paints use four-colour black`);
       if (a.blackNoOverprint) bad.push(`${a.blackNoOverprint} black paints do not overprint`);
-      if (!body || share < 0.99) bad.push(`only ${Math.floor(share * 100)}% of the body text is 100% K overprint`);
+      if (!wordless && (!body || share < 0.99)) bad.push(`only ${Math.floor(share * 100)}% of the body text is 100% K overprint`);
       if (plates.dirty) bad.push(`separations: ${plates.dirty} black type pixels carry C, M or Y`);
-      if (!plates.clean) bad.push("separations: no pure black type found");
+      if (!wordless && !plates.clean) bad.push("separations: no pure black type found");
+      if (wordless) return { pass: !bad.length, detail: bad.length ? bad.join("; ") : "no text on this page; rules are clean" };
       return { pass: !bad.length, detail: bad.length ? bad.join("; ") : `body ${body!.size_pt} pt ${Math.floor(share * 100)}% K only; ${a.blackPaints} black paints, all overprint; separations clean` };
     });
     if (a) {
@@ -172,6 +174,7 @@ export async function preflightPage(input: PreflightInput, raw: Buffer, opens?: 
       rule("fonts", a.fonts.length > 0 && !loose.length, loose.length ? `not embedded or not subset: ${loose.map((f) => f.name).join(", ")}` : a.fonts.length ? `${a.fonts.length} fonts, all embedded and subset` : "no fonts found");
     } else rule("fonts", false, "page not read");
     await attempt("text", async () => {
+      if (a && !a.glyphs && input.source_text !== undefined && !input.source_text.trim()) return { pass: true, detail: "no text on this page" };
       if (!a?.glyphs) return { pass: false, detail: "no text on the page: it may have been turned into a picture" };
       if (input.source_text === undefined) return { pass: true, detail: `${a.glyphs} glyphs of live text` };
       const kept = wordsKept(input.source_text, await pdfText(input.file, at));

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { chromium, type Browser, type Page } from "playwright";
+import { chromium, type Browser } from "playwright";
 import { PDFDocument } from "pdf-lib";
 import type { Article, PageDoc } from "@epaper/core";
 import { SCREEN_IMAGES, recompressPdfImages, type ScreenImageOptions } from "./pdf-images.js";
@@ -85,8 +85,8 @@ export async function exactBoxes(raw: Buffer, w_mm: number, h_mm: number): Promi
   return Buffer.from(await doc.save({ useObjectStreams: false }));
 }
 
-/** Print the HTML in Chromium, fonts loaded first. `beforePrint` may adjust pictures after the page is laid out. */
-export async function chromiumPdf(browser: Browser, html: string, w_mm: number, h_mm: number, beforePrint?: (page: Page) => Promise<void>): Promise<Buffer> {
+/** Print the HTML in Chromium, fonts loaded first. */
+export async function chromiumPdf(browser: Browser, html: string, w_mm: number, h_mm: number): Promise<Buffer> {
   const ctx = await browser.newContext();
   try {
     const page = await ctx.newPage();
@@ -95,7 +95,6 @@ export async function chromiumPdf(browser: Browser, html: string, w_mm: number, 
     // faces load lazily: ask for each one, then wait, so the PDF is never printed with a fallback font
     // (also reads every cut-out photo's outline, so the PDF wraps text round it exactly as the editor does)
     await page.evaluate(domReady);
-    await beforePrint?.(page);
     return await page.pdf({ width: mm(w_mm), height: mm(h_mm), preferCSSPageSize: true, printBackground: true, margin: { top: "0", right: "0", bottom: "0", left: "0" } });
   } finally {
     await ctx.close();

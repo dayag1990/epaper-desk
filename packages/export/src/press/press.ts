@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import JSZip from "jszip";
 import { PDFDocument } from "pdf-lib";
-import { chromium, type Page } from "playwright";
+import { chromium } from "playwright";
 import { pxToPt } from "@epaper/layout";
 import { buildPrintHtml, chromiumPdf, exactBoxes, type EditionPage, type PdfFile, type ScreenPdfOptions } from "../pdf.js";
 import { convertToPrint, onePage } from "./convert.js";
@@ -54,26 +54,10 @@ export function printCss(pages: readonly EditionPage[], p: Pick<PrintProfile, "m
 .page .cap,.page .cap .credit,.page .jump{color:#000!important}
 .page .body{column-rule-color:#000!important}
 .page .mast .tag{opacity:1!important}
+.page .mast .ear{border-color:#fff!important}
 .page .fig{background:transparent!important}
 .page .k-ad .fig{border-color:#000!important}
 ${thin ? `.page.ruled{--hair:${(Math.ceil(minPx * 100) / 100).toFixed(2)}px!important}` : ""}`;
-}
-
-/** PDF/X-1a has no transparency: pictures with a see-through background (cut-outs) are laid on paper white. The text wrap is already set. */
-async function flattenPictures(page: Page) {
-  await page.evaluate(async () => {
-    for (const img of Array.from(document.images)) {
-      if (!/^data:image\/(png|webp|gif)/.test(img.src) || !img.naturalWidth) continue;
-      const c = document.createElement("canvas");
-      c.width = img.naturalWidth; c.height = img.naturalHeight;
-      const g = c.getContext("2d")!;
-      g.fillStyle = "#fff";
-      g.fillRect(0, 0, c.width, c.height);
-      g.drawImage(img, 0, 0);
-      img.src = c.toDataURL("image/jpeg", 0.95);
-      await img.decode();
-    }
-  });
 }
 
 async function pooled<T, R>(items: readonly T[], size: number, fn: (x: T, i: number) => Promise<R>): Promise<R[]> {
@@ -98,7 +82,7 @@ export async function exportPressPdf(opts: PressPdfOptions): Promise<PressPdfRes
     await say("Drawing the pages with the original photos", 5);
     const built = buildPrintHtml(opts.pages, articles, `${opts.paper} ${opts.date}`);
     const html = built.html.replace("</style>", `\n${printCss(opts.pages, profile)}\n</style>`);
-    const drawn = await exactBoxes(await chromiumPdf(browser, html, built.w_mm, built.h_mm, flattenPictures), built.w_mm, built.h_mm);
+    const drawn = await exactBoxes(await chromiumPdf(browser, html, built.w_mm, built.h_mm), built.w_mm, built.h_mm);
     const count = (await PDFDocument.load(drawn)).getPageCount();
     if (count !== opts.pages.length) throw new Error(`The pages drew as ${count} sheets instead of ${opts.pages.length}.`);
     const drawnFile = join(dir, "drawn.pdf");

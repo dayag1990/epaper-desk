@@ -9,7 +9,7 @@ import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
-import { exportPressPdf, exportScreenPdf, findIcc, visualDiff, wordPositions, samePlaces } from "@epaper/export";
+import { exportPressPdf, exportScreenPdf, findIcc, visualDiff, wordPositions, samePlaces, hiddenWords } from "@epaper/export";
 import { prisma } from "./db.js";
 import { editionForRender, printProfileFor } from "./jobs/export.js";
 import { day } from "./ctx.js";
@@ -52,6 +52,8 @@ try {
       say(d.pass, `page ${p.doc.page.no} looks like the screen page: mean brightness difference ${d.mean}/255, ${d.far_pct}% of 3 mm blocks differ by more than ${d.limit}`);
       const a = await wordPositions(screenFile, i + 1), b = await wordPositions(printFile, i + 1);
       const s = samePlaces(a, b);
+      const hidden = await hiddenWords(screenFile, printFile, i + 1, a, work, findIcc(printProfileFor(r.paper)).path);
+      say(hidden.length === 0, `page ${p.doc.page.no} every word can be seen on the printed page${hidden.length ? `: ${hidden.length} cannot (${hidden.slice(0, 5).join(" ")})` : ""}`);
       say(s.moved === 0 && a.length === b.length, `page ${p.doc.page.no} text: ${a.length} words in the screen PDF, ${b.length} in the print PDF, ${s.moved} not at the same place (selectable text, same line breaks)`);
     }
   } finally {
