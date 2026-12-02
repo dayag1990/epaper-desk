@@ -238,9 +238,9 @@ test("c) drag a block to another slot: grid overlay, snapped marker, order chang
     mark.row = (await m.getAttribute("data-row"))!;
   });
   await expect.poll(() => order(page)).toEqual(["it_2x1", "it_2x3", "it_2x2"]);
+  // blocks glide to their new places (about 180 ms): measure once they have arrived
+  await expect.poll(async () => { const s = (await geo(page)).stories[2]!; return [s.row, Math.abs(s.x - mark.x) < 1.5]; }).toEqual([+mark.row, true]);
   g = await geo(page);
-  expect(Math.abs(g.stories[2]!.x - mark.x)).toBeLessThan(1.5);
-  expect(g.stories[2]!.row).toBe(+mark.row);
   await expect.poll(() => refits(page)).toBeGreaterThan(r1);
   await settle(page);
   doc = await expectValid(request);
