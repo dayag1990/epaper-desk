@@ -44,6 +44,7 @@ describe("typed pages in the screen PDF", () => {
   it("prints ears, teasers, header band, pull quote and advertisement as real text", async () => {
     const r = await exportScreenPdf({ paper: "typed", date: "2026-12-03", pages: plan.pages.map((p) => ({ doc: p.doc, template: p.template })), articles: arts, browser, outDir: tmp });
     const text = execFileSync("pdftotext", ["-raw", join(tmp, r.edition.name), "-"], { encoding: "utf8", maxBuffer: 1 << 26 }).replace(/\s+/g, " ").toLowerCase();
-    for (const s of ["pages today", "in brief", "advertisement", "your notice here", "the test herald", "page 2", "page 3", "page 4"]) expect(text, s).toContain(s);
+    for (const s of ["pages today", "in brief", "your notice here", "the test herald", "page 2", "page 3", "page 4"]) expect(text, s).toContain(s);
+    expect(text.replace(/ /g, "")).toContain("advertisement"); // the label is letter-spaced, so the PDF text layer reads it spaced out
   }, 120000);
 });
