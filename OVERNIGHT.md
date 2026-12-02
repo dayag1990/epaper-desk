@@ -104,7 +104,39 @@ Before anything else: write the full OVERNIGHT RUN v3 plan plus add-ons (import,
 
 ---
 
+# Message 4 (received 2026-12-02, after message 3)
+
+Add this to OVERNIGHT.md as W8, then run it.
+
+ADD TO OVERNIGHT RUN v3 as W8. Same hard rules and gate. Priority: after W2, W9 and W3, before W4. One Sonnet builder; LEAD reviews every page image.
+
+W8. NEWSPAPER FINISH (riverton-herald pages look printed, not boxed)
+Build on a copy edition. Swap it in as the 3 Dec edition only if the gate passes by 06:30 IST, then re-freeze and record the new fingerprint. Otherwise keep the plain W1 edition and say so.
+
+1. Page types, chosen by section. Never the same type on two pages in a row:
+   - Front: masthead, ears, teaser strip, date bar; one dominant lead (big headline, 4–5 column photo), 2–3 secondary stories, a briefs column.
+   - Inside news: 2–3 mid-size stories, a briefs strip, one ad block.
+   - City / sports: many small stories, tight headlines, small photos.
+   - Feature / photo: one picture-led story, large photo, pull quote, drop cap.
+2. Story parts as real, editable fields: kicker, headline, deck, byline, dateline (CITY:), body, caption + credit, and "Continued on page X" / "From page 1" lines.
+3. Headline hierarchy by story rank: mix 1-, 2- and 3-line heads. Not every headline the same size.
+4. Rules, not boxes: hairline column rules and story separators. Box only briefs and panels.
+5. Variety, with limits per page: max one pull quote, one tinted panel or boxed brief, a drop cap only on the lead or feature, max one cutout.
+6. Cutouts: use the existing cutout module on a suitable person photo, with text wrapping its shape. Editor and PDF must match line for line. If the wrap isn't clean, use the normal photo.
+7. Photos: real ones from the free-licence pool with credits; no grey placeholders. Vary crops: wide, tall, headshot.
+8. Header band on every page: folio, section, paper name, date; odd and even pages mirrored.
+9. Ad slots: clearly fictional house ads in standard sizes. No real brands.
+10. Imports get the same treatment: the page types apply to any imported edition. Summary-only stories (20–40 words) go into briefs strips, not full story slots.
+11. Everything stays editable in the editor and exports to IDML with named paragraph styles.
+
+W8 GATE
+- Every page 85–100% full, no overflow, no empty slots, no placeholder photos.
+- No two consecutive pages share a page type.
+- Editor and PDF line breaks identical.
+- LEAD checks each page image against items 1–9. Save before/after images of every page.
+
+---
+
 # Build session notes (NOT the owner's words)
 
-- **W8 text has not been received.** Messages 2 and 3 mention "W8 newspaper finish", but no message defining W8 reached the session (searched the whole session log). Nothing is invented for it. If its text arrives, paste it here word for word; until then W8 is reported as "not received".
-- Priority from message 2: W9 together with W2 first, then W3, W8, W4.
+- Order from messages 2 and 4: W1 first and alone; then W9 with W2 at top priority, then W3, then W8, then W4. W5, W6 and W7 as written in message 1 (W6 only after W1-W5 are merged).
