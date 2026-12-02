@@ -48,22 +48,24 @@ export const glue = (a: string, b: string) => (!a ? b : /­$/.test(a) ? a.slice(
 
 /** The part of a story that is inside `rects` (0-1) of one page. */
 export function articleFrom(page: PageContent, pageNo: number, rects: readonly (readonly number[])[], title: string): Article {
-  const all = linesOf(page.runs);
-  const B = bodySize(all);
   const lines = linesOf(page.runs.filter((r) => inRects(rects, (r.x + r.w / 2) / page.w, (r.y - r.size * 0.3) / page.h)));
-  const body: Line[] = [], deck: string[] = [], small: Line[] = [];
+  // the story's own body size (stories on one page may differ a little)
+  const B = bodySize(lines) || bodySize(linesOf(page.runs));
+  const pics = pictures(page, pageNo, rects, lines, B);
+  const body: Line[] = [], deck: string[] = [];
   let byline = "", cap = "";
   const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
   const t = norm(title);
   for (const l of lines) {
+    if (pics.captions.has(l)) continue;
     const k = l.size / B;
     if (CONTINUED.test(l.text)) continue;
     if (k >= 2.5 && l.text.length <= 2) { cap = l.text; continue; } // drop cap
-    if (!body.length && !byline && k < 1.2 && isCaps(l.text) && l.text.length <= 50 && !/[.!?]$/.test(l.text)) { byline = nameCase(l.text); continue; }
+    if (!body.length && !byline && k < 1.25 && isCaps(l.text) && l.text.length <= 50 && !/[.!?]$/.test(l.text)) { byline = nameCase(l.text); continue; }
     if (!body.length && !byline && /^by \p{Lu}/iu.test(l.text) && l.text.length <= 50) { byline = l.text; continue; }
-    if (k >= 1.7 || (k > 1.12 && norm(l.text).length > 3 && t.includes(norm(l.text)))) continue; // the headline: the panel shows it already
-    if (k > 1.12) { if (!body.length) deck.push(l.text); continue; } // standfirst; later on it is a pull quote, which repeats the body
-    if (k < 0.95) { small.push(l); continue; }
+    if (k >= 1.7 || (k > 1.07 && norm(l.text).length > 3 && t.includes(norm(l.text)))) continue; // the headline: the panel shows it already
+    if (k > 1.07) { if (!body.length) deck.push(l.text); continue; } // standfirst; later on it is a pull quote, which repeats the body
+    if (k < 0.93) continue; // small print that belongs to no picture
     body.push(l);
   }
   const paragraphs: string[] = [];
@@ -73,28 +75,43 @@ export function articleFrom(page: PageContent, pageNo: number, rects: readonly (
     for (const o of body) if (o.x < colX && l.x - o.x <= B * 3) colX = o.x;
     beside &&= Math.abs(l.x - body[0]!.x) < 1;
     const indented = !beside && l.x - colX > B * 0.5;
-    if (i === 0 || indented) paragraphs.push(i === 0 && cap ? cap + l.text : l.text);
+    if (i === 0 || indented) paragraphs.push(l.text);
     else paragraphs[paragraphs.length - 1] = glue(paragraphs[paragraphs.length - 1]!, l.text);
   });
-  return { deck: deck.reduce(glue, ""), byline, paragraphs, pictures: pictures(page, pageNo, rects, small) };
+  const standfirst = deck.reduce(glue, "");
+  if (cap && paragraphs.length) paragraphs[0] = withCap(cap, paragraphs[0]!, [title, standfirst, ...paragraphs]);
+  return { deck: standfirst, byline, paragraphs, pictures: pics.list };
 }
 
-/** The pictures of the story, each with the small lines printed under it as its caption and credit. */
-function pictures(page: PageContent, pageNo: number, rects: readonly (readonly number[])[], small: readonly Line[]): Picture[] {
+/** Put a drop cap back in front of its paragraph. "A" and "I" may be words of their own, and the page does not say:
+ *  they are, when the rest of the first word is a word the story uses elsewhere ("A" + "team"; not "A" + "lthough"). */
+function withCap(cap: string, first: string, story: string[]): string {
+  const word = /^\p{Ll}+/u.exec(first)?.[0] ?? "";
+  if ((cap === "A" || cap === "I") && word.length > 1) {
+    const words = story.join(" ").toLowerCase().split(/[^\p{L}]+/u);
+    if (words.filter((w) => w === word).length > (story.includes(first) && first.startsWith(word) ? 1 : 0)) return `${cap} ${first}`;
+  }
+  return cap + first;
+}
+
+/** The pictures of the story, each with the lines printed under it, in another size than the body, as caption and credit. */
+function pictures(page: PageContent, pageNo: number, rects: readonly (readonly number[])[], lines: readonly Line[], B: number) {
   const mine = page.pictures.filter((p) => p[2] > 0.05 && p[3] > 0.02 && inRects(rects, p[0] + p[2] / 2, p[1] + p[3] / 2));
-  const used = new Set<Line>();
-  return mine.map((p) => {
+  const captions = new Set<Line>();
+  const list: Picture[] = mine.map((p) => {
     const x0 = p[0] * page.w, x1 = (p[0] + p[2]) * page.w, bottom = (p[1] + p[3]) * page.h;
     let limit = bottom + 24;
     const under: Line[] = [];
-    for (const l of [...small].sort((a, b) => a.y - b.y || a.x - b.x)) {
-      if (used.has(l) || l.y < bottom || l.y > limit || l.x < x0 - 4 || l.x > x1) continue;
-      under.push(l); used.add(l); limit = l.y + l.size * 1.8;
+    for (const l of [...lines].sort((a, b) => a.y - b.y || a.x - b.x)) {
+      if (captions.has(l) || l.y < bottom || l.y > limit || l.x < x0 - 4 || l.x > x1) continue;
+      if (Math.abs(l.size / B - 1) < 0.015 || l.size > B * 1.2) continue;
+      under.push(l); captions.add(l); limit = l.y + l.size * 1.8;
     }
     const text = under.map((l) => l.text).reduce(glue, "");
     const cut = text.search(/\s*(·|\bPhoto(graph)?\s*:|\bCredit\s*:)/);
     return { page: pageNo, rect: p, caption: (cut < 0 ? text : text.slice(0, cut)).trim(), credit: cut < 0 ? "" : text.slice(cut).replace(/^\s*·\s*/, "").trim() };
   });
+  return { list, captions };
 }
 
 /** A story over several pages reads as one: a paragraph cut by the page turn is joined up again. */
