@@ -51,7 +51,8 @@ export function App({ api }: { api: Api }) {
     <div className="ep-app">
       <TopBar app="admin" links={links} isOwner={owner} feed={feed} user={{ name: me.user?.name || me.user?.email || "You", email: me.user?.email }} onSignOut={logout}>
         <strong data-testid="paper-name">{me.paper.name}</strong>
-        <StatusLight api={api} ops={links.ops} />
+        {/* the health light is for the desk owner only; on the public address /readyz is closed, so an editor would always see "Problem" */}
+        {owner && <StatusLight api={api} ops={links.ops} />}
         <PaperSwitcher api={api} me={me} onSwitched={(m) => setMe(m)} />
         <span className="ep-badge" data-testid="role" title={ROLE_WORDS[me.role]}>{me.role}</span>
       </TopBar>
