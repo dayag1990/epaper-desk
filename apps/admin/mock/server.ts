@@ -147,9 +147,25 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       if (!need("owner", "editor")) return;
       if (/<!DOCTYPE/i.test(b.raw)) return err(res, 422, "bad_xml", "That XML has a DOCTYPE or ENTITY declaration. For safety we never read those.");
       const name = url.searchParams.get("filename")!;
+      if (/<stories/.test(b.raw)) return err(res, 422, "unknown_format", "Unknown format. Supported: ContentXML/BlinkCMS, RSS/Atom, ANI XML.");
+      if (/<articles/.test(b.raw)) {
+        const base = url.searchParams.get("image_base");
+        const note = "No photo: no image base URL is set for this source. Set it on the Sources screen, then press \"Sync now\" (or upload the file again).";
+        const a = { id: `s${100 + st.imports.length}`, kind: "ani", name: "ANI XML uploads", url: null, filename: name, credit: null, stories: 0, summaries_only: 0, lang: null as string | null, last_sync_at: null, syncing: false, brief: false, image_base: base, no_photo: base ? 0 : 1 };
+        st.imports.push(a); log(who, "upload", "source");
+        if (!base) st.articles.push({ ...mk(90, "Invented ferry story", "national", 50), url: "ani://stories/990000101", data: { subhead: "An invented deck", byline: "ANI", dateline: "New Delhi [India], December 3 (ANI):", external_id: "990000101", tags: ["Politics"], photo_note: note, body: [{ text: "First invented paragraph." }, { text: "Second invented paragraph." }] } as never });
+        return send(res, 201, { id: a.id, name: a.name, kind: "ani", found: 1, summaries_only: 0, rejected: 0, first_problem: null, no_photo: base ? 0 : 1, photo_note: base ? null : note });
+      }
       const s = { id: `s${100 + st.imports.length}`, kind: "cxml", name, url: null, filename: name, credit: null, stories: 0, summaries_only: 0, lang: null as string | null, last_sync_at: null, syncing: false, brief: false };
       st.imports.push(s); log(who, "upload", "source");
       return send(res, 201, { id: s.id, name, found: 9, summaries_only: 0, rejected: 0, first_problem: null });
+    }
+    case "POST /v1/import/sources/:id/image-base": {
+      if (!need("owner", "editor")) return;
+      const s: any = st.imports.find((x) => x.id === id); if (!s) return err(res, 404, "not_found", "That imported source was not found.");
+      if (/localhost|127\.0\.0\.1/.test(b.image_base)) return err(res, 400, "bad_image_base", "Image base URL: That address points inside a private network (or at this server itself), so we will not fetch it. Use the public web address.");
+      s.image_base = b.image_base || null; log(who, "update", "source");
+      return send(res, 200, { ok: true, image_base: s.image_base });
     }
     case "POST /v1/import/sources/:id/sync": {
       if (!need("owner", "editor")) return;

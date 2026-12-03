@@ -48,8 +48,9 @@ export class Api {
   deleteSource = (id: string) => this.req<{ ok: true }>("DELETE", `/v1/sources/${id}`);
 
   imports = () => this.req<ImportInfo>("GET", "/v1/import");
-  addFeed = (b: { url: string; name?: string; credit?: string }) => this.req<ImportAdded>("POST", "/v1/import/feeds", b);
-  uploadXml = (file: Blob, filename: string, credit?: string) => this.req<ImportAdded>("POST", "/v1/import/files" + this.q({ filename, credit }), file);
+  addFeed = (b: { url: string; name?: string; credit?: string; image_base?: string }) => this.req<ImportAdded>("POST", "/v1/import/feeds", b);
+  uploadXml = (file: Blob, filename: string, credit?: string, image_base?: string) => this.req<ImportAdded>("POST", "/v1/import/files" + this.q({ filename, credit, image_base }), file);
+  importImageBase = (id: string, image_base: string) => this.req<{ ok: true; image_base: string | null }>("POST", `/v1/import/sources/${id}/image-base`, { image_base });
   importSync = (id: string) => this.req<{ syncs_used: number; syncs_per_hour: number }>("POST", `/v1/import/sources/${id}/sync`);
   importRemove = (id: string) => this.req<{ ok: true }>("DELETE", `/v1/import/sources/${id}`);
   importRun = (source_ids: string[]) => this.req<{ id: string; stories: number; left_out: number }>("POST", "/v1/import/editions", { source_ids });

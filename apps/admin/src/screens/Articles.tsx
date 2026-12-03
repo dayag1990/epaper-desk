@@ -5,18 +5,44 @@ import { caps } from "../lib/roles";
 import { FlashBar, useAction, useConfirm, useLoad } from "../ui";
 import { RunEdition, useImports } from "./Import";
 
+/** The story's photo as the server holds it (never loaded from the outside address). */
+function Photo({ im }: { im: { asset_id: string; caption?: string | null; credit?: string | null } }) {
+  const [missing, setMissing] = useState(false);
+  return (
+    <figure data-testid="article-photo">
+      {missing ? <p className="banner warn">The photo is not here: it is still being fetched, or the image base URL did not give a picture. Check it on the Sources screen, then press "Sync now".</p>
+        : <img src={`/v1/assets/${im.asset_id}/file`} alt={im.caption ?? ""} width={280} onError={() => setMissing(true)} />}
+      <figcaption className="muted">{im.caption} · Credit: {im.credit}</figcaption>
+    </figure>
+  );
+}
+
 function Detail({ a, api, can, onChanged }: { a: ArticleRow; api: ScreenProps["api"]; can: boolean; onChanged: () => void }) {
   const [priority, setPriority] = useState(a.priority);
   const [section, setSection] = useState(a.section);
   const { flash, busy, run } = useAction();
   const { ask, node } = useConfirm();
-  const d = a.data as { subhead?: string; byline?: string; body?: { text?: string }[] };
+  const d = a.data as { subhead?: string; byline?: string; body?: { text?: string }[]; dateline?: string; tags?: string[]; photo_note?: string; external_id?: string; images?: { asset_id: string; caption?: string | null; credit?: string | null }[] };
+  // an ANI XML story has no web page of its own, and everything it brought is shown here
+  const ani = a.url.startsWith("ani://");
   return (
     <div className="card inner" data-testid="article-detail">
       {d.subhead && <p><em>{d.subhead}</em></p>}
       {d.byline && <p className="muted">By {d.byline}</p>}
-      <p>{(d.body ?? []).slice(0, 3).map((b) => b.text).join(" ").slice(0, 600) || "No text."}</p>
-      <p><a href={a.url} target="_blank" rel="noreferrer">Open the original story</a></p>
+      {ani ? (
+        <>
+          {d.photo_note && <p className="banner warn" data-testid="photo-note">{d.photo_note}</p>}
+          {d.images?.[0] && <Photo im={d.images[0]} />}
+          <p className="muted">Article ID {d.external_id}. Section: {a.section}.{d.tags?.length ? ` Keywords: ${d.tags.join(", ")}.` : ""}</p>
+          {d.dateline && <p><strong>{d.dateline}</strong></p>}
+          <div className="wrapany">{(d.body ?? []).map((b, i) => <p key={i}>{b.text}</p>)}</div>
+        </>
+      ) : (
+        <>
+          <p>{(d.body ?? []).slice(0, 3).map((b) => b.text).join(" ").slice(0, 600) || "No text."}</p>
+          <p><a href={a.url} target="_blank" rel="noreferrer">Open the original story</a></p>
+        </>
+      )}
       {can && (
         <>
           <div className="row wrap">
@@ -64,7 +90,7 @@ export function Articles({ api, me }: ScreenProps) {
           <li key={a.id} className="card" data-testid="article">
             <button className="rowbtn" aria-expanded={open === a.id} onClick={() => setOpen(open === a.id ? null : a.id)}>
               <strong>{a.headline}</strong>
-              <span className="muted">{a.section} · priority {a.priority}{a.hidden ? " · hidden" : ""}{a.summary_only ? " · summary only" : ""}</span>
+              <span className="muted">{a.section} · priority {a.priority}{a.hidden ? " · hidden" : ""}{a.summary_only ? " · summary only" : ""}{a.data.photo_note ? " · no photo" : ""}</span>
             </button>
             {open === a.id && <Detail a={a} api={api} can={can} onChanged={reload} />}
           </li>

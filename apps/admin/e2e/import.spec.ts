@@ -74,6 +74,40 @@ test("import: add a feed, plain errors, sync, run edition, PDF, private preview,
   await expect(detail.getByTestId("reader-status")).toContainText("Live for readers");
 });
 
+test("import: ANI XML says there is no photo, takes an image base URL and shows the story in Articles", async ({ page }) => {
+  await login(page, "editor");
+  await page.getByRole("link", { name: "Sources" }).click();
+  const file = (xml: string) => page.locator('input[type="file"]').setInputFiles({ name: "wire.xml", mimeType: "text/xml", buffer: Buffer.from(xml) });
+  await file("<stories/>");
+  await expect(page.getByTestId("import").getByRole("alert")).toHaveText("Unknown format. Supported: ContentXML/BlinkCMS, RSS/Atom, ANI XML.");
+  await file("<articles/>");
+  await expect(page.getByTestId("import")).toContainText("1 story will come in without a photo. No image base URL is set");
+  const src = page.getByTestId("import-source");
+  await expect(src).toContainText("ANI XML file");
+  await expect(src).toContainText("No image base URL is set, so stories from this source come in without photos.");
+  const field = src.getByLabel("Image base URL");
+  await field.fill("http://localhost/p/");
+  await src.getByRole("button", { name: "Save image base URL" }).click();
+  await expect(src.getByRole("alert")).toContainText("private network");
+  await field.fill("https://pictures.example/ani/");
+  await src.getByRole("button", { name: "Save image base URL" }).click();
+  await expect(src).toContainText('Saved. Press "Sync now" to add the photos.');
+  await expect(src).not.toContainText("come in without photos");
+  await expect(field).toHaveValue("https://pictures.example/ani/");
+  await page.getByRole("link", { name: "Articles" }).click();
+  const row = page.getByTestId("article").filter({ hasText: "Invented ferry story" });
+  await expect(row).toContainText("no photo");
+  await row.getByRole("button").first().click();
+  await expect(row.getByTestId("photo-note")).toContainText("no image base URL");
+  await expect(row.getByTestId("article-detail")).toContainText("New Delhi [India], December 3 (ANI):");
+  await expect(row.getByTestId("article-detail")).toContainText("Second invented paragraph.");
+  await expect(row.getByRole("link", { name: "Open the original story" })).toHaveCount(0);
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.getByRole("link", { name: "Sources" }).click();
+  await expect(page.getByTestId("import-source")).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+});
+
 test("import: a viewer is offered nothing to import, and a phone does not scroll sideways", async ({ page }) => {
   await login(page, "viewer");
   await page.getByRole("link", { name: "Sources" }).click();
