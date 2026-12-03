@@ -1,10 +1,13 @@
 import { isRuled, panelTint, type Template } from "./template.js";
+import { shortCss } from "./short-css.js";
 
 /** Where the editor (same origin as the API) fetches the template fonts from. The server render passes its own base (see fonts.ts). */
 export const DEFAULT_FONT_BASE = "/fonts";
 export interface CssOptions {
   /** URL prefix the font files are served under; the face `src` is appended to it. */
   fontBase?: string;
+  /** Add the short-story styles (a page with page.layout). Without it the stylesheet is exactly what it always was. */
+  short?: boolean;
 }
 
 const FORMAT: Record<string, string> = { ttf: "truetype", otf: "opentype", woff: "woff", woff2: "woff2" };
@@ -70,7 +73,7 @@ export function paperCss(t: Template, opts: CssOptions = {}): string {
 .fig.empty small{display:block;font-weight:600;font-size:14px;color:#7a7465}
 [data-ph]:empty::before{content:attr(data-ph);color:#9a9a9a;font-weight:500}
 .mast [data-ph]:empty::before{color:rgba(255,255,255,.6)}
-${furnitureCss(t)}${isRuled(t) ? ruledCss(t) : ""}
+${furnitureCss(t)}${isRuled(t) ? ruledCss(t) : ""}${opts.short && isRuled(t) ? shortCss(t) : ""}
 ${t.css_extra}`;
 }
 

@@ -73,11 +73,11 @@ const CS_DATELINE = "CharacterStyle/Dateline";
  * One story: one paragraph per text paragraph. `firstStyle` styles the first paragraph differently (drop cap), and `dateline`
  * is run into the start of the first paragraph in the Dateline character style (small caps, bold).
  */
-function storyXml(self: string, paras: string[], style: string, o: { firstStyle?: string; dateline?: string } = {}): string {
+function storyXml(self: string, paras: string[], style: string, o: { firstStyle?: string; lastStyle?: string; dateline?: string } = {}): string {
   const body = (paras.length ? paras : [""]).map((t, i, a) => {
     const dl = i === 0 && o.dateline ? el("CharacterStyleRange", { AppliedCharacterStyle: CS_DATELINE }, `<Content>${esc(o.dateline)}</Content>`) : "";
     const text = i === 0 && o.dateline && t !== "" ? " " + t : t;
-    return el("ParagraphStyleRange", { AppliedParagraphStyle: pstyleSelf(i === 0 && o.firstStyle ? o.firstStyle : style) },
+    return el("ParagraphStyleRange", { AppliedParagraphStyle: pstyleSelf(o.lastStyle && i > 0 && i === a.length - 1 ? o.lastStyle : i === 0 && o.firstStyle ? o.firstStyle : style) },
       dl + el("CharacterStyleRange", { AppliedCharacterStyle: NO_CSTYLE }, [text === "" ? "" : `<Content>${esc(text)}</Content>`, i < a.length - 1 ? "<Br/>" : ""].join("")));
   });
   const story = el("Story", { Self: self, AppliedTOCStyle: "n", TrackChanges: false, StoryTitle: "$ID/", AppliedNamedGrid: "n" }, [
@@ -207,7 +207,12 @@ export async function exportIdml(input: LayoutSnapshot | readonly LayoutSnapshot
         const base = styles.get(sname);
         styles.set(firstStyle, { name: firstStyle, font: base?.font ?? f.font, size: base?.size ?? f.size_pt, indic, dropcap: f.dropcap_lines });
       }
-      files.push([`Stories/${sid}.xml`, storyXml(sid, cleanParas, sname, { firstStyle, dateline: f.role === "body" && f.dateline ? clean(f.dateline) : undefined })]);
+      const lastStyle = f.role === "body" && f.source_last && cleanParas.length > 1 ? styleName(FINISH_STYLE.source) : undefined;
+      if (lastStyle) {
+        const base = styles.get(sname);
+        styles.set(lastStyle, { name: lastStyle, font: base?.font ?? f.font, size: base?.size != null ? Math.round(base.size * 82) / 100 : undefined, indic });
+      }
+      files.push([`Stories/${sid}.xml`, storyXml(sid, cleanParas, sname, { lastStyle, firstStyle, dateline: f.role === "body" && f.dateline ? clean(f.dateline) : undefined })]);
       const prefAttrs = f.role === "body" ? { TextColumnCount: f.cols ?? 1, TextColumnGutter: mmToPt(f.gutter ?? 0) } : { TextColumnCount: 1 };
       out.push(el("TextFrame", { ...common, ParentStory: sid, PreviousTextFrame: "n", NextTextFrame: "n", ContentType: "TextType", FillColor: "Swatch/None", StrokeColor: "Swatch/None", StrokeWeight: 0 }, [
         pathXml(w, h),

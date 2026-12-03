@@ -6,6 +6,7 @@ import { packSpans } from "./pack.js";
 import { colsForSpan, dropcapAllowed, isRuled, type Slot, type Template } from "./template.js";
 import { round } from "./units.js";
 import { isTiered, planTiers, tierCols, type TierPlan } from "./tiers.js";
+import { planShort, usesShortLayout } from "./short-plan.js";
 
 export interface AdBooking {
   page: number; // 1-based
@@ -26,6 +27,8 @@ export interface AutoPlanOptions {
   date?: string; // printed in the strip; no clock is read, so plans are repeatable
   /** The paper's own name, printed as the masthead of page 1 instead of the template's demo name (the template text stays the fallback). */
   masthead?: string;
+  /** The edition's name, printed in the masthead bar of a short-story front page (left out when empty). */
+  edition?: string;
   ads?: AdBooking[];
   fit?: FitOptions;
   /** Cap the number of full re-fit passes (safety). */
@@ -75,7 +78,7 @@ function leadFirst(sorted: Article[]): Article[] {
 }
 
 /** Stable total order: layout_hint.order (when present) first, then priority desc, newer first, id. */
-function order(a: Article, b: Article): number {
+export function order(a: Article, b: Article): number {
   const ha = a.layout_hint?.order, hb = b.layout_hint?.order;
   if (ha != null && hb != null && ha !== hb) return ha - hb;
   if (a.priority !== b.priority) return b.priority - a.priority;
@@ -251,6 +254,8 @@ export async function autoPlan(
   templates: readonly Template[],
   opts: AutoPlanOptions = {},
 ): Promise<PlanResult> {
+  // stories under 60 words get their own page shapes (briefs columns and strips); see short-plan.ts
+  if (usesShortLayout(articles, templates, opts)) return planShort(engine, articles, templates, opts);
   const t0 = Date.now();
   const sorted = [...articles].sort(order);
   const sectionKey = (a: Article) => a.layout_hint?.page ?? a.section;

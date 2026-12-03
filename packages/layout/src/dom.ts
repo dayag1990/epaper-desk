@@ -48,6 +48,15 @@ export function domHoles(): number {
     const content = last.getBoundingClientRect().bottom + parseFloat(cs.paddingBottom || "0") + parseFloat(cs.borderBottomWidth || "0");
     free += Math.max(0, r.bottom - content) * r.width;
   });
+  // a briefs lane shorter than its row spreads the slack between its stories: that is empty paper too
+  page.querySelectorAll<HTMLElement>(".brg>.lane").forEach((l) => {
+    const kids = Array.from(l.children) as HTMLElement[];
+    if (!kids.length) return;
+    const r = l.getBoundingClientRect();
+    const used = kids.reduce((n, k) => n + k.getBoundingClientRect().height, 0);
+    const gap = (parseFloat(getComputedStyle(l).rowGap) || 0) * (kids.length - 1) * (r.width / l.offsetWidth || 1);
+    free += Math.max(0, r.height - used - gap) * r.width;
+  });
   return free / (sr.width * sr.height);
 }
 
@@ -75,6 +84,7 @@ export interface RawFrame {
   sfx?: string;
   block?: "brief" | "quote" | "panel";
   dropcap?: boolean;
+  sourceLast?: boolean;
   dateline?: string;
   rule?: "hair" | "heavy" | "double";
   color?: string;
@@ -121,6 +131,22 @@ export function domFrames(): RawPage {
       if (bw > 0) line("it_furniture", "_bottom", "rule", r.left, r.bottom - bw / 2, r.width, 0, kindOf(bw, c.borderBottomStyle), hex(c.borderBottomColor));
     }
   }
+  // briefs groups: their own rules and, when boxed, one box round the whole group (ids hang off the group's first story)
+  page.querySelectorAll<HTMLElement>(".brg").forEach((g) => {
+    const item = g.dataset.first ?? "";
+    const r = g.getBoundingClientRect(), c = getComputedStyle(g);
+    const k0 = pr.width / page.offsetWidth;
+    const cg = (parseFloat(getComputedStyle(page).getPropertyValue("--cg")) || 0) * k0;
+    const tw = parseFloat(c.borderTopWidth);
+    if (g.classList.contains("boxed")) frames.push({ item, role: "box", sfx: "_group", ...rect(g), block: "brief", color: hex(c.borderLeftColor) });
+    if (tw > 0) line(item, "_group", "rule", r.left, r.top + (tw * k0) / 2, r.width, 0, kindOf(tw, c.borderTopStyle), hex(c.borderTopColor));
+    const pb = getComputedStyle(g, "::before");
+    if (pb.content !== "none" && parseFloat(pb.width) > 0) line(item, "_gv", "rule", r.left - cg / 2, r.top, 0, r.height, "hair", hex(pb.backgroundColor));
+    g.querySelectorAll<HTMLElement>(":scope>.lane+.lane").forEach((l, i) => {
+      const lr = l.getBoundingClientRect(), lb = getComputedStyle(l, "::before");
+      line(item, `_lane${i + 1}`, "rule", lr.left - cg / 2, lr.top, 0, lr.height, "hair", hex(lb.backgroundColor));
+    });
+  });
   page.querySelectorAll<HTMLElement>(".story").forEach((s) => {
     const item = s.dataset.item ?? "";
     const block = (s.dataset.block as "brief" | "quote" | "panel" | undefined) || undefined;
@@ -171,7 +197,7 @@ export function domFrames(): RawPage {
         item, role: "body", ...rect(b), fontPx: parseFloat(bs.fontSize), fontFamily: fam(b), style: b.dataset.style,
         cols: parseInt(bs.columnCount, 10) || 1, gutterPx: parseFloat(bs.columnGap) || 0,
         paras: Array.from(b.querySelectorAll("p")).map((p) => (p.textContent ?? "").trim()).filter(Boolean),
-        block, dropcap: s.classList.contains("dc") || undefined, dateline: b.querySelector<HTMLElement>("p[data-dl]")?.dataset.dl || undefined,
+        block, sourceLast: b.querySelector("p.src:last-of-type") ? true : undefined, dropcap: s.classList.contains("dc") || undefined, dateline: b.querySelector<HTMLElement>("p[data-dl]")?.dataset.dl || undefined,
       });
     }
   });
@@ -361,4 +387,94 @@ export function domSpaceStats(): SpaceStat[] {
     });
   });
   return out;
+}
+
+export interface BodyLine {
+  item: string;
+  /** Paragraph number inside the story's body, and line number inside that paragraph. */
+  p: number;
+  n: number;
+  words: number;
+  /** Last line of its paragraph (never stretched, and may be short). */
+  last: boolean;
+  /** The feed's source line ("… Original story at …"). */
+  source: boolean;
+  justified: boolean;
+  /** Widest space between two neighbouring words of the line, in em of the line's own font size. */
+  maxGapEm: number;
+  text: string;
+}
+export interface StoryMeasure {
+  item: string;
+  rank: string;
+  short: boolean;
+  /** Text columns, and the number of different left edges the body lines really start at. */
+  cols: number;
+  usedCols: number;
+  headPx: number;
+  headLines: number;
+  bodyLines: number;
+  group: string | null;
+  boxed: boolean;
+  lines: BodyLine[];
+}
+/**
+ * Every body line of every story on the first .page as Chromium broke it, word by word from Range rects: how many words each
+ * line holds and how wide its widest word space is. Self-contained (serialised into Chromium); call after domReady().
+ */
+export function domStoryLines(): StoryMeasure[] {
+  const page = document.querySelector(".page") as HTMLElement;
+  const k = page.getBoundingClientRect().width / page.offsetWidth;
+  return Array.from(page.querySelectorAll<HTMLElement>(".story[data-item]")).filter((s) => s.dataset.kind !== "ad").map((s) => {
+    const lines: BodyLine[] = [];
+    const lefts: number[] = [];
+    const body = s.querySelector<HTMLElement>(".body");
+    body?.querySelectorAll<HTMLElement>("p").forEach((p, pi) => {
+      const cs = getComputedStyle(p);
+      const em = parseFloat(cs.fontSize);
+      const source = p.classList.contains("src");
+      type W = { x0: number; x1: number; top: number; h: number; t: string };
+      const rows: W[][] = [];
+      const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+      for (let tn = walker.nextNode() as Text | null; tn; tn = walker.nextNode() as Text | null) {
+        const re = /\S+/g;
+        let m: RegExpExecArray | null;
+        while ((m = re.exec(tn.data))) {
+          const r = document.createRange();
+          r.setStart(tn, m.index);
+          r.setEnd(tn, m.index + m[0].length);
+          // a word broken over two lines (after a hyphen) counts on the line it starts on
+          Array.from(r.getClientRects()).slice(0, 1).forEach((c) => {
+            const w = { x0: c.left / k, x1: c.right / k, top: c.top / k, h: c.height / k, t: m![0] };
+            const row = rows[rows.length - 1];
+            if (row && Math.abs(row[row.length - 1]!.top - w.top) < w.h * 0.5 && w.x0 >= row[row.length - 1]!.x0) row.push(w);
+            else rows.push([w]);
+          });
+        }
+      }
+      rows.forEach((row, n) => {
+        const gaps = row.slice(1).map((w, i) => (w.x0 - row[i]!.x1) / em);
+        if (!source) lefts.push(Math.round(row[0]!.x0));
+        lines.push({
+          item: s.dataset.item!, p: pi, n, words: row.length, last: n === rows.length - 1, source, justified: cs.textAlign === "justify",
+          maxGapEm: gaps.length ? Math.max(...gaps) : 0, text: row.map((w) => w.t).join(" "),
+        });
+      });
+    });
+    const head = s.querySelector<HTMLElement>(".head");
+    let headLines = 0, headPx = 0;
+    if (head) {
+      const cs = getComputedStyle(head);
+      headPx = parseFloat(cs.fontSize);
+      headLines = Math.round(head.offsetHeight / (parseFloat(cs.lineHeight) || headPx * 1.2));
+    }
+    // columns really used: distinct left edges more than 100 px apart (paragraph indents are far smaller)
+    const used = lefts.sort((a, b) => a - b).filter((x, i, all) => i === 0 || x - all[i - 1]! > 100).length;
+    const brg = s.closest<HTMLElement>(".brg");
+    return {
+      item: s.dataset.item!, rank: Array.from(s.classList).find((c) => c.startsWith("rk-"))?.slice(3) ?? "", short: s.classList.contains("sh"),
+      cols: Number(s.dataset.cols), usedCols: used, headPx, headLines, bodyLines: lines.filter((l) => !l.source).length,
+      group: brg?.dataset.group ?? null, boxed: !!brg?.classList.contains("boxed"), lines,
+    };
+  });
 }

@@ -2,6 +2,7 @@ import type { Article, PageDoc, PageItem } from "@epaper/core";
 import { packSpans } from "./pack.js";
 import { splitCaption } from "./caption.js";
 import { paperCss } from "./css.js";
+import { cellsOf, groupLanes, isShortText, isSourcePara, shortColumns, storyWords } from "./short.js";
 import { colsForSpan, dropcapAllowed, firstGrapheme, isRuled, type Template } from "./template.js";
 import { round, storedBodyPx } from "./units.js";
 
@@ -21,6 +22,8 @@ export interface RenderedPage {
   css: string; // the paper CSS (include once per document)
   spans: number[]; // packed spans, same order as doc.items
   bodyPx: number;
+  /** The page uses the short-story layout, so its stylesheet has those rules too. */
+  short?: boolean;
 }
 
 /** Prototype defSpan(): "span-N" in the slot name wins, else a default per kind. */
@@ -35,7 +38,12 @@ export const defaultRatio = (kind: PageItem["kind"], span: number): number => (k
 
 /** Spans of every item after row packing (items without an explicit span get the default). */
 export function packedSpans(doc: PageDoc, t: Template): number[] {
-  return packSpans(doc.items.map((i) => i.span ?? defaultSpan(i, t.columns)), t.columns);
+  const of = (i: PageItem) => i.span ?? defaultSpan(i, t.columns);
+  if (!doc.page.layout) return packSpans(doc.items.map(of), t.columns);
+  // short-story pages: a briefs group is ONE cell of the grid (as wide as its first story says)
+  const cells = cellsOf(doc.items);
+  const packed = packSpans(cells.map((c) => of(doc.items[c.items[0]!]!)), t.columns);
+  return cells.flatMap((c, k) => c.items.map(() => packed[k]!));
 }
 
 function articleImage(item: PageItem, articles: readonly Article[]): Article["images"][number] | null {
@@ -106,22 +114,26 @@ const jumpLine = (j: NonNullable<PageItem["jump"]>, t: Template): string => {
   return j.page != null ? tpl.replace("{n}", String(j.page)) : j.role === "to" ? "Continued on the next page" : "Continued from the previous page";
 };
 
-interface StoryCtx { lead: boolean; rowStart: boolean }
+interface StoryCtx { lead: boolean; rowStart: boolean; short?: boolean }
 function storyHtml(item: PageItem, span: number, articles: readonly Article[], t: Template, editable: boolean, cx: StoryCtx): string {
   const kind = item.kind;
   const ed = editable ? ` contenteditable="true" spellcheck="false"` : "";
   const ph = (s: string) => (editable ? ` data-ph="${esc(s)}"` : "");
-  const cols = kind === "ad" ? (item.cols ?? 1) : (item.cols ?? colsForSpan(span, t));
+  let cols = kind === "ad" ? (item.cols ?? 1) : (item.cols ?? colsForSpan(span, t));
   const hs = item.hs ?? 1;
   const ar = item.image?.ratio ?? defaultRatio(kind, span);
-  const style = `--span:${span};--cols:${cols};--hs:${hs};--ar:${ar}`;
+  const words = cx.short && kind !== "ad" ? storyWords(item.text?.body ?? []) : 0;
+  const sh = !!cx.short && kind !== "ad" && isShortText(item.text?.body ?? []);
+  // a short story is one column, two only over 40 words and only when wide enough: it is never chopped into slivers
+  if (sh) cols = shortColumns(words, item.group ? Math.floor(span / Math.max(1, Math.floor(span / 2))) : span, cols);
+  const style = `--span:${span};--cols:${cols};--hs:${hs};--ar:${ar}${cx.short && item.bs ? `;--bs:${item.bs}` : ""}`;
   const block = kind === "ad" ? "plain" : item.block ?? "plain";
   const tx = item.text ?? { head: "", body: [] };
   const paras = tx.body.length ? tx.body : [""];
   const dc = kind !== "ad" && !!item.dropcap && block !== "quote" && dropcapAllowed(paras[0]!, t);
   const src = imageSrc(item, [...articles]);
   const cut = kind !== "ad" && !!item.image?.cutout && !!src && block !== "quote";
-  const cls = `story k-${kind}${block !== "plain" ? ` b-${block}` : ""}${cx.lead ? " lead" : ""}${cx.rowStart ? " rs" : ""}${dc ? " dc" : ""}${cut ? " has-cut" : ""}`;
+  const cls = `story k-${kind}${cx.short && item.rank ? ` rk-${item.rank}` : ""}${sh ? " sh" : ""}${block !== "plain" ? ` b-${block}` : ""}${cx.lead ? " lead" : ""}${cx.rowStart ? " rs" : ""}${dc ? " dc" : ""}${cut ? " has-cut" : ""}`;
   const attrs = `class="${cls}" data-item="${esc(item.id)}" data-type="${esc(item.slot ?? "")}" data-kind="${kind}" data-span="${span}" data-cols="${cols}" data-hs="${hs}" data-ar="${ar}"${block !== "plain" ? ` data-block="${block}"` : ""} style="${style}"`;
   if (kind === "ad") {
     return `<article ${attrs}>${item.image ? figHtml(item, src, true, editable) : ""}</article>`;
@@ -147,6 +159,7 @@ function storyHtml(item: PageItem, span: number, articles: readonly Article[], t
       const g = firstGrapheme(p);
       return `<p><span class="dc">${esc(g)}</span>${esc(p.slice(g.length))}</p>`;
     }
+    if (cx.short && i > 0 && i === paras.length - 1 && isSourcePara(p)) return `<p class="src">${esc(p)}</p>`;
     return i === 0 && dl && !dc ? `<p data-dl="${esc(dl)}">${esc(p)}</p>` : `<p>${esc(p)}</p>`;
   });
   parts.push(`<div class="body" data-style="${esc(st.body)}"${ed}>${cutHtml}${pHtml.join("")}</div>`);
@@ -205,23 +218,31 @@ export function renderPage(doc: PageDoc, template: Template, articles: readonly 
       ? `<div class="mast">${mastName(f.masthead, t, editable)}${cell("div", "tag", f.tagline, "Tagline / website")}</div>` +
         `<div class="strip">${strip.map((s, i) => cell("span", "", s, ["EDITION · CITY", "DAY, DATE", "PAGES · PRICE"][i]!)).join("")}</div>`
       : `<div class="strip inner">${cell("span", "sec", strip[0]!, "Section name")}${cell("span", "", strip[1]!, "DAY, DATE")}${cell("span", "folio", folio(strip[2]!, doc.page.no, t), "PAGE")}</div>`;
+  const short = !!doc.page.layout && isRuled(t);
   let col = 0;
   let leadAt = doc.items.findIndex((i) => i.kind !== "ad");
-  const stories = doc.items.map((it, n) => {
-    const rowStart = col === 0;
-    col += spans[n]!;
-    if (col >= t.columns) col = 0;
-    return storyHtml(it, spans[n]!, articles, t, editable, { lead: n === leadAt, rowStart });
+  if (short) { const k = doc.items.findIndex((i) => i.rank === "lead"); if (k >= 0) leadAt = k; }
+  const story = (n: number, rowStart: boolean) => storyHtml(doc.items[n]!, spans[n]!, articles, t, editable, { lead: n === leadAt, rowStart, short });
+  const take = (span: number) => { const rowStart = col === 0; col += span; if (col >= t.columns) col = 0; return rowStart; };
+  const stories = (short ? cellsOf(doc.items) : doc.items.map((_, n) => ({ items: [n], group: null }))).map((cell) => {
+    const first = cell.items[0]!;
+    const rowStart = take(spans[first]!);
+    if (!cell.group) return story(first, rowStart);
+    const members = cell.items.map((n) => doc.items[n]!);
+    const lanes = groupLanes(members, spans[first]!);
+    const inner = lanes.map((l) => `<div class="lane">${l.map((k) => story(cell.items[k]!, true)).join("")}</div>`).join("");
+    return `<div class="brg${members[0]!.boxed ? " boxed" : ""}${rowStart ? " rs" : ""}" data-group="${esc(cell.group)}" data-first="${esc(members[0]!.id)}" style="--span:${spans[first]!}">${inner}</div>`;
   }).join("");
   const minH = Math.round((t.canvas_px * doc.page.h_mm) / doc.page.w_mm);
   const html =
-    `<div class="page${isRuled(t) ? " ruled" : ""}"${t.lang ? ` lang="${esc(t.lang)}"` : ""} data-page="${doc.page.no}" data-template="${esc(doc.page.template)}" data-fs="${bodyPx}" style="min-height:${minH}px;--fs:${bodyPx}px;--z:1">` +
+    `<div class="page${isRuled(t) ? " ruled" : ""}${short ? " sf" : ""}"${short ? ` data-layout="${esc(doc.page.layout)}"` : ""}${t.lang ? ` lang="${esc(t.lang)}"` : ""} data-page="${doc.page.no}" data-template="${esc(doc.page.template)}" data-fs="${bodyPx}" style="min-height:${minH}px;--fs:${bodyPx}px;--z:1">` +
     `<div class="sheet">${head}<div class="grid">${stories}</div></div></div>`;
-  return { html, css: paperCss(t, { fontBase: opts.fontBase }), spans, bodyPx };
+  return { html, css: paperCss(t, { fontBase: opts.fontBase, short }), spans, bodyPx, ...(short ? { short: true } : {}) };
 }
 
 /** A full HTML document holding one or more rendered pages (what Chromium loads). */
 export function renderDocument(pages: readonly RenderedPage[], title = "page"): string {
-  const css = pages[0]?.css ?? "";
+  // the short-story rules are all scoped to such pages, so one document can safely use the longer stylesheet
+  const css = (pages.find((p) => p.short) ?? pages[0])?.css ?? "";
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>${css}\nhtml,body{margin:0;background:#fff}</style></head><body>${pages.map((p) => p.html).join("\n")}</body></html>`;
 }

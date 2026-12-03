@@ -11,6 +11,11 @@ export const PageSchema = z.object({
   h_mm: z.number().positive(),
   template: z.string(), // SPEC-VAGUE: template names not listed
   body_pt: z.number().positive(),
+  /**
+   * Short-story layout (optional, additive): the shape the auto-plan gave this page. Only a page that has it gets the
+   * short-story styles (briefs groups, stepped headlines, ragged text); a page without it looks as before.
+   */
+  layout: z.enum(["lead-rail", "rail-lead", "lead-wide", "picture-top", "pair", "pair-mirror", "strip-top"]).optional(),
 });
 
 export const FurnitureSchema = z.object({
@@ -79,6 +84,15 @@ export const PageItemSchema = z.object({
   /** Drop cap on the first paragraph (only applied to scripts where it looks right; see docs/newspaper-finish.md). */
   dropcap: z.boolean().optional(),
   jump: JumpSchema.optional(),
+  /** Short-story pages (all optional, additive). rank: headline step. group: consecutive items with the same key are one briefs column or strip. */
+  rank: z.enum(["lead", "second", "brief"]).optional(),
+  group: z.string().min(1).max(24).optional(),
+  /** Lane (0-based) of a story inside a briefs strip; a briefs column has one lane. */
+  lane: z.number().int().min(0).max(7).optional(),
+  /** On the first story of a briefs group: draw one box round the group (never round a single story). */
+  boxed: z.boolean().optional(),
+  /** Body text size of a short story relative to the page's body size (1 = the same). */
+  bs: z.number().min(1).max(2).optional(),
 });
 
 export const PageDocSchema = z.object({

@@ -27,6 +27,7 @@ export const ROLE_DEFAULT_STYLE = {
 export const FINISH_STYLE = {
   pullquote: "Story-pullquote",
   dropcapBody: "Story-body-dropcap",
+  source: "Story-source",
 } as const;
 
 export const DEFAULT_STYLE_MAP: StyleMap = {

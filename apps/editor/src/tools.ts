@@ -49,7 +49,7 @@ export function applyTool(docs: Docs, pageId: string, itemId: string, a: ToolAct
 
   if (a === "span-" || a === "span+") {
     const v = clamp(spanNow + (a === "span+" ? 1 : -1), 1, 8);
-    return done(withItem(docs, pageId, itemId, (i) => withSpan(i, spanNow, v)));
+    return done(groupSpan(withItem(docs, pageId, itemId, (i) => withSpan(i, spanNow, v)), pageId, item, v));
   }
   if (a === "cols-" || a === "cols+") {
     const v = clampCols(colsNow + (a === "cols+" ? 1 : -1), spanNow);
@@ -71,6 +71,9 @@ export function applyTool(docs: Docs, pageId: string, itemId: string, a: ToolAct
     if (j >= 0 && j < doc.items.length) {
       const items = [...doc.items];
       [items[idx], items[j]] = [items[j]!, items[idx]!];
+      // two stories of one briefs group trade places, lane included
+      const x = items[j]!, y = items[idx]!;
+      if (x.group && x.group === y.group) { items[j] = { ...x, lane: y.lane }; items[idx] = { ...y, lane: x.lane }; }
       return done({ ...docs, [pageId]: { ...doc, items } });
     }
     const pi = ctx.order.indexOf(pageId);
@@ -114,7 +117,17 @@ export function moveTo(docs: Docs, pageId: string, itemId: string, to: number): 
   const d = docs[pageId];
   const from = d?.items.findIndex((i) => i.id === itemId) ?? -1;
   if (!d || from < 0 || from === to) return docs;
-  return { ...docs, [pageId]: { ...d, items: moveInOrder(d.items, from, to) } };
+  const moved = d.items[from]!, onto = d.items[Math.min(d.items.length - 1, Math.max(0, to))]!;
+  // dropped inside its own briefs group: it joins the lane it was dropped into
+  const items = moved.group && moved.group === onto.group ? d.items.map((i) => (i === moved ? { ...i, lane: onto.lane } : i)) : d.items;
+  return { ...docs, [pageId]: { ...d, items: moveInOrder(items, from, to) } };
+}
+
+/** A briefs group has ONE width: changing it on any of its stories changes the group. */
+function groupSpan(docs: Docs, pageId: string, item: PageItem, v: number): Docs {
+  const d = docs[pageId];
+  if (!d || !item.group) return docs;
+  return { ...docs, [pageId]: { ...d, items: d.items.map((i) => (i.group === item.group && i.id !== item.id ? { ...i, span: v } : i)) } };
 }
 
 /** The same width rule as the span+/- buttons: text columns follow when they matched the width, and never exceed it. */
@@ -166,7 +179,7 @@ export function resizeItem(docs: Docs, pageId: string, itemId: string, edge: "e"
       }
     }
   }
-  return done({ ...docs, [pageId]: { ...doc, items } });
+  return done(groupSpan({ ...docs, [pageId]: { ...doc, items } }, pageId, item, v));
 }
 
 /** Add / swap a photo (prototype `img`): creates the slot when the story has none. */
@@ -318,7 +331,7 @@ export function setBlockStyle(docs: Docs, pageId: string, itemId: string, patch:
 export function syncDocs(docs: Docs, order: readonly string[]): { docs: Docs; changed: string[] } {
   const list = order.map((id) => docs[id]).filter((d): d is PageDoc => !!d);
   const ids = order.filter((id) => docs[id]);
-  if (!list.some((d) => d.items.some((i) => i.jump))) return { docs, changed: [] };
+  if (!list.some((d) => d.page.layout || d.items.some((i) => i.jump))) return { docs, changed: [] };
   const out = syncJumps(list);
   const changed: string[] = [];
   const next = { ...docs };

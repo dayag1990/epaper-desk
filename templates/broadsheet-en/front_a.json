@@ -64,7 +64,8 @@
     "body": "Story-body"
   },
   "finish": {
-    "ruled": true
+    "ruled": true,
+    "short_stories": true
   },
   "slots": [
     {

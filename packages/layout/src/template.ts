@@ -40,6 +40,8 @@ export const FinishSchema = z.object({
   /** Jump lines. {n} = the other page's number. */
   jump_to: z.string().default("Continued on page {n}"),
   jump_from: z.string().default("Continued from page {n}"),
+  /** Short-story layout: when an edition has stories under 60 words the auto-plan builds pages with briefs columns and strips. */
+  short_stories: z.boolean().optional(),
 });
 export type Finish = z.infer<typeof FinishSchema>;
 

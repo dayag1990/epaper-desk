@@ -1,6 +1,6 @@
 import { chromium, type Browser, type Page } from "playwright";
 import { LayoutSnapshotSchema, type Article, type LayoutSnapshot, type PageDoc } from "@epaper/core";
-import { domFill, domFrames, domHoles, domLines, domReady, domSpaceStats, type DomLine, type RawFrame, type SpaceStat } from "./dom.js";
+import { domStoryLines, type StoryMeasure, domFill, domFrames, domHoles, domLines, domReady, domSpaceStats, type DomLine, type RawFrame, type SpaceStat } from "./dom.js";
 import { fitBodySizeAsync, lowResCheck, type FitResult } from "./fit.js";
 import { renderDocument, renderPage, type RenderOptions } from "./render.js";
 import { SERVER_FONT_BASE, installFonts } from "./fonts.js";
@@ -68,6 +68,48 @@ export class LayoutEngine {
   async lines(zoom = 1): Promise<DomLine[]> {
     await this.page.evaluate((z) => document.querySelector<HTMLElement>(".page")!.style.setProperty("--z", String(z)), zoom);
     return this.page.evaluate(domLines);
+  }
+
+  /** Body lines, headline lines and groups of every story on the page loaded last (see domStoryLines). */
+  async storyLines(): Promise<StoryMeasure[]> {
+    return this.page.evaluate(domStoryLines);
+  }
+
+  /** On the page loaded last: give some stories a headline scale (--hs) and count the lines each headline then takes. No reload. */
+  async headLines(scales: Record<string, number>): Promise<Record<string, number>> {
+    return this.page.evaluate((hs) => Object.fromEntries(Object.entries(hs).map(([id, v]) => {
+      const s = document.querySelector<HTMLElement>(`.story[data-item="${id}"]`)!;
+      s.style.setProperty("--hs", String(v));
+      const h = s.querySelector<HTMLElement>(".head")!;
+      return [id, Math.round(h.offsetHeight / parseFloat(getComputedStyle(h).lineHeight))];
+    })), scales);
+  }
+
+  /** Natural width in px of each picture (0 = unknown). Only inlined (data:) pictures are measured: planning never waits on the web. */
+  async imageWidths(srcs: readonly string[]): Promise<number[]> {
+    return this.page.evaluate(
+      (list) => Promise.all(list.map((src) => !src.startsWith("data:") ? 0 : new Promise<number>((done) => { const i = new Image(); i.onload = () => done(i.naturalWidth); i.onerror = () => done(0); i.src = src; }))),
+      [...srcs],
+    );
+  }
+
+  /**
+   * On the page loaded last: set the photo ratios of some stories and the text size, and measure. No reload, so a planner can
+   * search photo heights cheaply. `cut`: a score for photo boxes that crop away much of the picture's width (more than a
+   * fifth); `wide`: photos whose box came out much flatter than the picture (less than two fifths of its height left).
+   */
+  async probe(doc: PageDoc, t: Template, ratios: Record<string, number>, px: number): Promise<{ fill: number; hole_pct: number; cut: number; wide: number }> {
+    await this.page.evaluate((r) => {
+      for (const [id, ar] of Object.entries(r)) document.querySelector<HTMLElement>(`.story[data-item="${id}"]`)?.style.setProperty("--ar", String(ar));
+    }, ratios);
+    const fill = await this.fillAt(doc, t, px);
+    const boxes = await this.page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>(".story .fig")).map((f) => {
+      const im = f.querySelector("img");
+      const natural = im?.naturalWidth && im.naturalHeight ? im.naturalWidth / im.naturalHeight : 1.6;
+      return f.offsetHeight ? f.offsetWidth / f.offsetHeight / natural : 1;
+    }));
+    const hole_pct = round((await this.page.evaluate(domHoles)) * 100, 1);
+    return { fill, hole_pct, cut: boxes.reduce((n, v) => n + Math.max(0, 0.8 - v) * 80, 0), wide: boxes.filter((v) => v < 0.4 ? false : v > 2.5).length };
   }
 
   /** Font sizes (px on the canvas) of the caption and of the credit run, on the page loaded last (0 when there is none). */
@@ -234,7 +276,7 @@ export class LayoutEngine {
       const pageH = doc.page.h_mm / doc.page.w_mm;
       return {
         ...common, cols: f.cols, gutter: round(pxMm(f.gutterPx ?? 0), 2), paras: f.paras, overset: bottom > pageH + 0.001,
-        ...(f.dropcap ? { dropcap_lines: t.finish?.dropcap_lines ?? 3 } : {}), ...(f.dateline ? { dateline: f.dateline } : {}),
+        ...(f.sourceLast ? { source_last: true } : {}), ...(f.dropcap ? { dropcap_lines: t.finish?.dropcap_lines ?? 3 } : {}), ...(f.dateline ? { dateline: f.dateline } : {}),
       };
     }
     return { ...common, ...(f.text ? { text: f.text } : {}) };

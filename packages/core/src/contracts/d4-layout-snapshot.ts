@@ -35,6 +35,8 @@ export const FrameSchema = z.object({
   dropcap_lines: z.number().int().positive().optional(),
   /** body frame: run-in dateline printed (small caps) before the first paragraph. */
   dateline: z.string().optional(),
+  /** body frame: the last paragraph is the source line ("… Original story at …"), set in its own paragraph style. */
+  source_last: z.boolean().optional(),
   /** "rule" frames: kind of line. A horizontal rule has h = 0, a vertical one w = 0. */
   rule: z.enum(["hair", "heavy", "double"]).optional(),
   /** "rule" and "box" frames: line colour and (box) fill tint, as #rrggbb. */

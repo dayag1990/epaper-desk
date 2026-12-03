@@ -30,6 +30,24 @@ export function syncJumps<D extends PageDoc>(docs: readonly D[]): D[] {
     changed = true;
     return { ...d, items };
   });
+  return syncPageCount(changed ? out : docs);
+}
+
+const PAGE_COUNT = /^\d+ PAGES?$/;
+export const pageCountText = (n: number): string => `${n} ${n === 1 ? "PAGE" : "PAGES"}`;
+/**
+ * A short-story front page prints the real number of pages in its masthead bar. It is rewritten here when pages come or go;
+ * only a cell that holds exactly such a text on a page with `page.layout` is touched. Same array when nothing changes.
+ */
+export function syncPageCount<D extends PageDoc>(docs: readonly D[]): D[] {
+  let changed = false;
+  const want = pageCountText(docs.length);
+  const out = docs.map((d) => {
+    const strip = d.furniture?.strip;
+    if (d.page.no !== 1 || !d.page.layout || !strip?.[2] || !PAGE_COUNT.test(strip[2]) || strip[2] === want) return d;
+    changed = true;
+    return { ...d, furniture: { ...d.furniture!, strip: [strip[0] ?? "", strip[1] ?? "", want] } };
+  });
   return changed ? out : (docs as D[]);
 }
 
