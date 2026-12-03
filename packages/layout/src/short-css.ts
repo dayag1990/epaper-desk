@@ -39,7 +39,7 @@ ${P} .story.rk-brief .fig.has-cap{margin-bottom:4px}
 ${P} .story.rk-brief .cap{margin-bottom:7px}
 ${P} .brg{grid-column:span var(--span,2);min-width:0;position:relative;display:flex;gap:var(--cg);border-top:var(--heavy) solid var(--rule);padding-top:9px}
 ${P} .brg:not(.rs)::before{content:"";position:absolute;left:calc(var(--cg) / -2);top:calc(var(--heavy) * -1);bottom:0;width:var(--hair);background:var(--rule)}
-${P} .brg.boxed{border:var(--hair) solid var(--rule);border-top:var(--heavy) solid var(--red);padding:9px 9px 11px}
+${P} .brg.boxed{border:var(--hair) solid var(--rule);border-top:var(--heavy) solid var(--rule);padding:9px 9px 11px}
 ${P} .brg>.lane{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:space-between;gap:11px;position:relative}
 ${P} .brg>.lane+.lane::before{content:"";position:absolute;left:calc(var(--cg) / -2);top:0;bottom:0;width:var(--hair);background:var(--rule)}
 ${P} .brg .story{border-top:var(--hair) solid var(--rule);padding-top:8px}
