@@ -31,6 +31,7 @@ const FROZEN_ED = "914a0f09-e3de-45e5-905c-e2eefa2f76a3";
 const FROZEN_EP = "cbc74b45-2b0b-4e87-865a-2f35c89bab45";
 const PUBLIC = { "x-public-papers": "riverton-herald", "x-public-origin": "https://paper.formedesk.com" };
 const SAMPLE = readFileSync(fileURLToPath(new URL("../../../fixtures/blinkcms-poc.cxml", import.meta.url)));
+const ANI = readFileSync(fileURLToPath(new URL("../../../fixtures/ani-sample.xml", import.meta.url)), "utf8");
 const FEED = `<?xml version="1.0"?><rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><title>Village Voice</title>
 <item><guid>1</guid><link>https://news.example/1</link><title>Long one</title><content:encoded><![CDATA[<p>${"word ".repeat(150)}</p>]]></content:encoded></item>
 <item><guid>2</guid><link>https://news.example/2</link><title>Short one</title><description>Just a line.</description></item></channel></rss>`;
@@ -43,7 +44,7 @@ const guard: ImportDeps["guard"] = {
   resolve: async (host) => [{ address: ({ "news.example": "93.184.216.34", "slow.example": "93.184.216.35", "inside.example": "10.0.0.9" } as Record<string, string>)[host] ?? "93.184.216.36", family: 4 }],
   transport: async ({ url }) => {
     if (url.host === "slow.example") return new Promise(() => {});
-    const body = url.pathname === "/feed" ? FEED : url.pathname === "/page" ? "<!doctype html><html><body>hi</body></html>" : url.pathname === "/huge" ? "x".repeat(6 * 1024 * 1024) : url.pathname === "/empty" ? '<rss version="2.0"><channel></channel></rss>' : null;
+    const body = url.pathname === "/ani" ? ANI : url.pathname === "/ani-empty" ? "<articles/>" : url.pathname === "/other-xml" ? "<stories><story/></stories>" : url.pathname === "/json" ? '{"a":1}' : url.pathname === "/feed" ? FEED : url.pathname === "/page" ? "<!doctype html><html><body>hi</body></html>" : url.pathname === "/huge" ? "x".repeat(6 * 1024 * 1024) : url.pathname === "/empty" ? '<rss version="2.0"><channel></channel></rss>' : null;
     const redirect = url.pathname === "/to-metadata";
     return { status: redirect ? 302 : body == null ? 404 : 200, headers: redirect ? { location: "http://169.254.169.254/latest/meta-data/" } : {}, body: Readable.from([Buffer.from(body ?? "")]), close() {} };
   },
@@ -87,6 +88,7 @@ describe("who may import", () => {
     { method: "POST" as const, url: "/v1/import/feeds", payload: { url: "https://news.example/feed" } },
     { method: "POST" as const, url: "/v1/import/files", payload: {} },
     { method: "POST" as const, url: `/v1/import/sources/${id}/sync` },
+    { method: "POST" as const, url: `/v1/import/sources/${id}/image-base`, payload: { image_base: "" } },
     { method: "DELETE" as const, url: `/v1/import/sources/${id}` },
     { method: "POST" as const, url: "/v1/import/editions", payload: { source_ids: [id] } },
   ];
@@ -165,6 +167,103 @@ describe("uploading XML", () => {
     expect(big.statusCode).toBe(413);
     expect(big.json().message).toMatch(/10 MB/);
     expect(db.source.rows).toHaveLength(0);
+  });
+});
+
+describe("ANI XML", () => {
+  const UNKNOWN = "Unknown format. Supported: ContentXML/BlinkCMS, RSS/Atom, ANI XML.";
+  const up = (xml: string, q = "", who = "ed") => a.inject({ method: "POST", url: `/v1/import/files?filename=ani.xml${q}`, headers: { ...as(who), "content-type": "application/octet-stream" }, payload: Buffer.from(xml) });
+  const base = (id: string, image_base: string, who = "ed") => a.inject({ method: "POST", url: `/v1/import/sources/${id}/image-base`, headers: as(who), payload: { image_base } });
+  const list = async () => (await a.inject({ url: "/v1/import", headers: as("ed") })).json().sources;
+
+  it("a feed address that returns ANI XML is known by its root element", async () => {
+    const r = await add("https://news.example/ani");
+    expect(r.statusCode, r.body).toBe(201);
+    expect(r.json()).toMatchObject({ name: "ANI feed (news.example)", kind: "ani", found: 1, no_photo: 1, photo_note: expect.stringMatching(/no image base URL/) });
+    expect(db.source.rows[0]).toMatchObject({ kind: "ani", origin: "import" });
+    expect(db.source.rows[0]!.config.image_base).toBeUndefined();
+  });
+  it("with an image base URL nothing is without a photo, and the setting is kept", async () => {
+    const r = await a.inject({ method: "POST", url: "/v1/import/feeds", headers: as("ed"), payload: { url: "https://news.example/ani", image_base: "https://news.example/pics" } });
+    expect(r.json()).toMatchObject({ found: 1, no_photo: 0 });
+    expect((await list())[0]).toMatchObject({ kind: "ani", image_base: "https://news.example/pics/" });
+  });
+  it.each([
+    ["https://news.example/other-xml", "unknown_format", UNKNOWN],
+    ["https://news.example/json", "unknown_format", UNKNOWN],
+  ])("%s -> the owner's words", async (url, code, words) => {
+    expect((await add(url)).json()).toMatchObject({ code, message: words });
+    expect(db.source.rows).toHaveLength(0);
+  });
+  it("an empty ANI feed and an unknown file say so", async () => {
+    expect((await add("https://news.example/ani-empty")).json().code).toBe("empty_feed");
+    for (const x of ["<stories/>", "plain words", "<article ID='1'/>"]) expect((await up(x)).json()).toMatchObject({ code: "unknown_format", message: UNKNOWN });
+    expect((await up('<!DOCTYPE articles [<!ENTITY x SYSTEM "file:///etc/passwd">]><articles/>')).json().message).toMatch(/DOCTYPE or ENTITY/);
+    expect((await up("<articles><article>")).json().code).toBe("bad_xml");
+    expect((await up("<articles/>")).json().code).toBe("no_stories");
+    expect(db.source.rows).toHaveLength(0);
+  });
+  it("an upload without a base says the story comes without a photo", async () => {
+    const r = await up(ANI);
+    expect(r.statusCode, r.body).toBe(201);
+    expect(r.json()).toMatchObject({ name: "ANI XML uploads", kind: "ani", found: 1, replaced: false, already: 0, no_photo: 1, over_limit: 0 });
+    expect(db.source.rows[0]).toMatchObject({ kind: "ani" });
+    expect((await list())[0]).toMatchObject({ health: { text: 'Nothing fetched yet. Press "Sync now".' } });
+  });
+  it("a paper has one ANI upload source: the next file goes into it and keeps its image base URL", async () => {
+    const first = (await up(ANI, "&image_base=https%3A%2F%2Fnews.example%2Fpics")).json();
+    const s = db.source.rows[0]!;
+    s.config = { ...s.config, fetched: s.config.file };
+    const next = await up(ANI.replace("40 night boats", "42 night boats"));
+    expect(next.json()).toMatchObject({ id: first.id, replaced: true, no_photo: 0 });
+    expect(db.source.rows).toHaveLength(1);
+    expect(db.source.rows[0]).toMatchObject({ status: "newfile", config: { image_base: "https://news.example/pics/" } });
+    expect((await files.get(db.source.rows[0]!.config.file)).toString()).toContain("42 night boats");
+    // another paper gets its own
+    expect((await up(ANI, "", "other")).json()).toMatchObject({ replaced: false, already: 0 });
+    expect(db.source.rows).toHaveLength(2);
+  });
+  it("a file that was never fetched is only replaced by one that still holds its stories", async () => {
+    await up(ANI);
+    const r = await up(ANI.replace('ID="990000101"', 'ID="990000102"'));
+    expect(r.json()).toMatchObject({ code: "not_fetched_yet", message: expect.stringMatching(/Sync now/) });
+    expect((await up(ANI.replace("40 night boats", "41 night boats"))).statusCode).toBe(201);
+  });
+  it("says how many stories are already in the paper", async () => {
+    const s = await mkSource(A, { kind: "ani" });
+    await db.article.create({ data: { id: "art_x", paper_id: A, source_id: s.id, external_id: "990000101", data: {} } });
+    expect((await up(ANI)).json()).toMatchObject({ already: 1 });
+  });
+  it("the image base URL can be set, changed and removed; only for ANI, only your own, only public web addresses", async () => {
+    const id = (await up(ANI)).json().id;
+    expect((await base(id, "https://news.example/pics")).json()).toEqual({ ok: true, image_base: "https://news.example/pics/" });
+    for (const bad of ["ftp://news.example/", "pictures", "http://127.0.0.1/p/", "http://localhost/p/", "http://169.254.169.254/", "http://inside.example/p/", "https://news.example/p?x=1"]) {
+      const r = await base(id, bad);
+      expect(r.statusCode, bad).toBe(400);
+      expect(r.json().code).toBe("bad_image_base");
+    }
+    expect((await up(ANI, "&image_base=http%3A%2F%2F10.0.0.1%2F")).json().code).toBe("bad_image_base");
+    expect(db.source.rows[0]!.config.image_base).toBe("https://news.example/pics/");
+    expect((await base(id, "")).json().image_base).toBeNull();
+    expect(db.source.rows[0]!.config.image_base).toBeUndefined();
+    expect(db.source.rows[0]!.config.filename).toBe("ani.xml");
+    const rss = await mkSource(A);
+    expect((await base(rss.id, "https://news.example/")).json().code).toBe("not_ani");
+    expect((await base(id, "https://news.example/", "view")).statusCode).toBe(403);
+    expect((await base(id, "https://news.example/", "other")).statusCode).toBe(404);
+  });
+  it("the 10-source limit does not stop a new file going into the ANI upload source", async () => {
+    await up(ANI);
+    for (let i = 0; i < 9; i++) await mkSource(A);
+    expect((await up(ANI.replace("40 night", "43 night"))).statusCode).toBe(201);
+  });
+  it("the public address lets the image base URL be set", async () => {
+    const app = await buildApp();
+    await app.ready();
+    const s = await mkSource(A, { kind: "ani" });
+    const r = await app.inject({ method: "POST", url: `/v1/import/sources/${s.id}/image-base`, headers: as("ed"), payload: { image_base: "" } });
+    expect(r.statusCode, r.body).toBe(200);
+    await app.close();
   });
 });
 

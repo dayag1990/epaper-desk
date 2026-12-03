@@ -50,7 +50,7 @@ app.formedesk.com {
 		path /v1/import /v1/import/*
 		not {
 			method POST
-			path_regexp ^/v1/import/(feeds|files|editions|sources/[0-9a-f-]+/sync)$
+			path_regexp ^/v1/import/(feeds|files|editions|sources/[0-9a-f-]+/(sync|image-base))$
 		}
 		not {
 			method DELETE

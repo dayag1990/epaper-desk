@@ -216,6 +216,11 @@ function sameName(src: string, imagename: string): boolean {
   return !!probe && new URL(src).pathname.endsWith(new URL(probe).pathname);
 }
 
+/** The photos already held for ANI stories (article ID -> picture address). */
+export function knownPhotos(stories: readonly { external_id: string; images?: { src: string }[] }[]): Record<string, string> {
+  return Object.fromEntries(stories.filter((a) => a.images?.[0]?.src).map((a) => [a.external_id, a.images![0]!.src]));
+}
+
 // ---- the connector ------------------------------------------------------------------
 
 export const AniConfigSchema = z
