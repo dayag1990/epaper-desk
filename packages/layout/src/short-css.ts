@@ -21,6 +21,8 @@ ${P} .body{text-align:left}
 ${P} .body p.src{column-span:all;text-indent:0;font-size:.82em;line-height:1.4;font-style:italic;color:#4a463e;margin:.15em 0 0}
 ${P} .story.sh .body{font-size:calc(var(--fs) * var(--bs,1));max-width:44em}
 ${P} .story.sh .body p{text-indent:0}
+/* the editor's empty "sub-headline" placeholder would push every line down and no longer match print: it only shows while that story is being typed in */
+${P} .story:not(:has(:focus)) .sub:empty{display:none}
 ${P} .story.sh.rk-lead[data-cols="2"] .body{max-width:none}
 ${P} .story .head{margin:0 0 7px;letter-spacing:0}
 ${P} .story.rk-lead .head{font-size:calc(62px * var(--hs,1));line-height:1.08;letter-spacing:-.5px;margin:0 0 10px}

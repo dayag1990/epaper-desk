@@ -30,7 +30,7 @@ const sentence = (i: number) => [
 ][i % 5]!;
 const longBody = (n: number, from: number) => Array.from({ length: n }, (_, i) => `${sentence(from + i)} ${sentence(from + i + 2)}`);
 
-const pic = (id: string, w: number, h: number) => [{ asset_id: `ast_${id}`, role: "lead" as const, src: cutoutPng(w, h, true), caption: "A view of the harbour front.", credit: "Verdan Wire" }];
+const pic = (id: string, w: number, h: number) => [{ asset_id: `ast_${id}` as const, role: "lead" as const, src: cutoutPng(w, h, true), caption: "A view of the harbour front.", credit: "Verdan Wire" }];
 
 export function shortStories(n = SHORT.length): Article[] {
   return SHORT.slice(0, n).map(([headline, text, where], i) => art(`s${String(i).padStart(2, "0")}`, {
