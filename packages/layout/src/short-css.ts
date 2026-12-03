@@ -18,7 +18,7 @@ ${P} .story>*{flex:0 0 auto}
 ${P} .story>.fig{flex:1 0 auto;width:100%}
 ${P} .story.lead{border-top:var(--heavy) solid var(--rule)}
 ${P} .body{text-align:left}
-${P} .body p.src{column-span:all;text-indent:0;font-size:.82em;line-height:1.4;font-style:italic;color:#4a463e;margin:.15em 0 0}
+${P} .body p.src{column-span:all;text-indent:0;font-size:.82em;line-height:1.4;font-style:italic;margin:.15em 0 0}
 ${P} .story.sh .body{font-size:calc(var(--fs) * var(--bs,1));max-width:44em}
 ${P} .story.sh .body p{text-indent:0}
 /* the editor's empty "sub-headline" placeholder would push every line down and no longer match print: it only shows while that story is being typed in */

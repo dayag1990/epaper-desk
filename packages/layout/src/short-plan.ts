@@ -405,6 +405,7 @@ export async function planShort(engine: LayoutEngine, articles: readonly Article
         const tight = !!done && !done.page.fit.overflow && done.page.fit.body_px < done.page.template.body.start_px - 0.75 && !!specs[i + 1] && spec.shorts.length > 2 && eased < 2;
         if (tight) { eased++; const out = spec.shorts[spec.shorts.length - 1]!; spec = { ...spec, shorts: spec.shorts.slice(0, -1) }; specs[i + 1]!.shorts.push(out); specs[i + 1]!.shorts.sort(order); continue; }
         if (done && !done.page.fit.overflow) break;
+        if (P < guess) return { pages: [], unplaced: [], reasons: [], cost: Infinity, good: false };
         // too much for the page: the last short story (else the last other one) moves on
         const out = spec.shorts[spec.shorts.length - 1] ?? spec.others[spec.others.length - 1];
         if (!out) {
@@ -419,6 +420,8 @@ export async function planShort(engine: LayoutEngine, articles: readonly Article
         else { unplaced.push(out.id); reasons.push({ id: out.id, reason: `"${out.headline}" did not fit on the pages of this edition.` }); }
       }
       if (!done) continue;
+      // one page fewer than the estimate is only worth having with comfortable type: give the try up at the first page that has none
+      if (P < guess && done.page.fit.body_px < done.page.template.body.start_px - 1.5) return { pages: [], unplaced: [], reasons: [], cost: Infinity, good: false };
       pages.push(done.page);
       previous = done.layout;
       cost += done.score;
@@ -445,11 +448,13 @@ export async function planShort(engine: LayoutEngine, articles: readonly Article
     for (const [i, mode] of modes.entries()) {
       const plan = await planAll(P, mode);
       plan.cost += i; // the front page with the briefs column is preferred when it is as good
+      if (!plan.pages.length) break;
       if (!best || (plan.good && !best.good) || (plan.good === best.good && plan.cost < best.cost)) best = plan;
-      if (process.env.PLAN_DEBUG) console.log("plan", P, mode, plan.cost.toFixed(1), plan.pages.map((p) => `${p.doc.page.layout} ${p.fit.fill_pct}% h${p.fit.hole_pct} ${p.fit.body_px}px`).join(" | "), plan.unplaced.length);
       if (best.good) break;
+      // far too much copy for this many pages: another way of sharing the short stories out will not mend that
+      if (plan.unplaced.length || plan.pages.some((p) => p.fit.body_px < p.template.body.start_px - 1.5)) break;
     }
-    if (best!.good) break;
+    if (best?.good) break;
   }
   return { pages: best!.pages, unplaced: best!.unplaced, unplaced_reasons: best!.reasons, evaluations, elapsed_ms: Date.now() - t0 };
 }

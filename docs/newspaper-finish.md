@@ -63,3 +63,11 @@ older template) renders exactly as before. Every contract change is additive and
 `packages/core/test` (contracts, jump sync), `packages/layout/test/finish.test.ts` + `uneven.test.ts`, `packages/export/test/finish.test.ts` (PDF text, e-paper text layer, wrap in PDF = wrap in browser),
 `packages/idml/test/finish.test.ts`, `packages/epaper/test/finish.test.ts`, `apps/api/test/page-delete.test.ts`, `apps/editor/tests/finish.test.ts` and `apps/editor/e2e/finish.spec.ts` (Style control, mock mode).
 Pictures: `scripts/finish-shots.mts <dir> before|after` renders English, Tamil and Punjabi pages (and `-finish` variants with every block) and exports one PDF and one IDML.
+
+## Short stories (`finish.short_stories`, broadsheet-en)
+
+When a new plan has a story under 60 words (not counting the feed's "Original story at …" line) and no story carries a layout hint, `short-plan.ts` plans
+the edition: briefs columns and strips (`item.group`), headline steps (`item.rank`), a shape per page (`page.layout`), as few pages as come out full. The
+styles (`short-css.ts`, all under `.page.sf`) are added only for pages that carry `page.layout`; `packages/layout/test/golden.test.ts` holds older pages to
+what they printed before. Rules measured on real renders: `short-check.ts` (five words a line, last lines and the source line apart; no word space over 1 em).
+The importer's own estimate of how many stories to choose (`apps/api/src/lib/importplan.ts`) is unchanged.

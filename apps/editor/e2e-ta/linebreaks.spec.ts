@@ -8,7 +8,7 @@ import type { PageDoc } from "@epaper/core";
 import { domLines, domReady, type DomLine, type Template } from "../../../packages/layout/dist/index.js";
 import { badStart, matchPage, pdfFonts, pdfWords, squash } from "../../../tests/ta-type/lib/pdf.js";
 
-const API = "http://127.0.0.1:8183";
+const API = `http://127.0.0.1:${process.env.E2E_TA_API ?? 8183}`;
 interface Ed { pages: { no: number; doc: PageDoc; template_id: string }[]; templates: Template[]; articles: any[] }
 
 // the proof test at the end reads what the zoom tests collected, so the order is fixed
