@@ -158,5 +158,6 @@ The backup service keeps a **ledger** (`/srv/epaper/b2-ledger.json`, one record 
 - The demo edition (`ops/frozen-edition.conf`) is frozen: the server refuses every change to it. `scripts/reset-demo.sh` takes a safety copy, clears everything imported into riverton-herald and checks that edition's fingerprint.
 - Wrong passwords: 5 per address and account in 15 minutes, 20 per address, 30 per account per hour. A restart of the api container clears the counts.
 - Client login: `scripts/create-client.sh their@email` in your own SSH session. The temporary password shows once and must be changed at first sign-in. Run it again to reset it.
+- Lost password: `scripts/reset-password.sh their@email` in your own SSH session. Temporary password shown once on your screen, forced change at the next sign-in; role and paper stay as they are. (`create-client.sh` is for making a new client login; without a paper argument it means thenpothigai, so it refuses someone who works on another paper.)
 - Your own login: the `@riverton.example` accounts were locked on 2026-12-02 (random passwords, thrown away). `scripts/create-admin.sh` sets a password you type.
 - Frozen papers: `ops/frozen-papers`. The rehearsal and demo-load scripts refuse them. `scripts/paper-fingerprint.sh <paper>` before and after a deploy shows whether anything changed.
