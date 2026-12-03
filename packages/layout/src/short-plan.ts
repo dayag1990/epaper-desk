@@ -55,7 +55,7 @@ function builder(no: number, t: Template, width: ReadonlyMap<string, number>) {
     const short = isShort(a);
     const text = paras(a);
     const label = a.kicker ?? labelsOf(a)[0] ?? null;
-    // "NDTV" under the headline says nothing that the credit line at the end of the story does not already say
+    // a source name under the headline says nothing that the credit line at the end of the story does not already say
     const last = text[text.length - 1] ?? "";
     const byline = a.byline && !(short && text.length > 1 && isSourcePara(last) && last.toLowerCase().includes(a.byline.toLowerCase())) ? a.byline : null;
     const bs = !short ? undefined : o.rank === "lead" ? 1.5 : o.rank === "second" ? 1.12 : undefined;

@@ -7,7 +7,7 @@ export const SHORT_WORDS = 60;
 /** Up to this many words a short story is always ONE text column; above it, it may take two (in a wide enough block). */
 export const ONE_COLUMN_WORDS = 40;
 
-/** The credit line an imported story ends with: "NDTV. Original story at ndtv.com." (see connectors/imported.ts). */
+/** The credit line an imported story ends with: "Example Wire. Original story at example.com." (see connectors/imported.ts). */
 const SOURCE_LINE = /(?:^|[.!?]\s+)Original story at [\p{L}\p{N}.-]+\.?\s*$/u;
 export const isSourcePara = (text: string): boolean => SOURCE_LINE.test(text.trim());
 
