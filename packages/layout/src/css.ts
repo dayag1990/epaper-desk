@@ -82,6 +82,7 @@ function furnitureCss(t: Template): string {
   const lines = t.finish?.dropcap_lines ?? 3;
   return `
 /* ---------- newspaper furniture ---------- */
+.body p[data-url]{overflow-wrap:anywhere;text-align:left}
 .byline{font-size:15px;font-weight:700;line-height:1.35;margin:0 0 9px}
 .byline:empty{display:none}
 .byline[data-dl]::after{content:attr(data-dl);font-weight:500;margin-left:.6em;font-variant-caps:all-small-caps}

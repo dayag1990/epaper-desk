@@ -10,7 +10,7 @@ function Photo({ im }: { im: { asset_id: string; caption?: string | null; credit
   const [missing, setMissing] = useState(false);
   return (
     <figure data-testid="article-photo">
-      {missing ? <p className="banner warn">The photo is not here: it is still being fetched, or the image base URL did not give a picture. Check it on the Sources screen, then press "Sync now".</p>
+      {missing ? <p className="flash banner warn">The photo is not here: it is still being fetched, or the image base URL did not give a picture. Check it on the Sources screen, then press "Sync now".</p>
         : <img src={`/v1/assets/${im.asset_id}/file`} alt={im.caption ?? ""} width={280} onError={() => setMissing(true)} />}
       <figcaption className="muted">{im.caption} · Credit: {im.credit}</figcaption>
     </figure>
@@ -31,11 +31,11 @@ function Detail({ a, api, can, onChanged }: { a: ArticleRow; api: ScreenProps["a
       {d.byline && <p className="muted">By {d.byline}</p>}
       {ani ? (
         <>
-          {d.photo_note && <p className="banner warn" data-testid="photo-note">{d.photo_note}</p>}
+          {d.photo_note && <p className="flash banner warn" data-testid="photo-note">{d.photo_note}</p>}
           {d.images?.[0] && <Photo im={d.images[0]} />}
           <p className="muted">Article ID {d.external_id}. Section: {a.section}.{d.tags?.length ? ` Keywords: ${d.tags.join(", ")}.` : ""}</p>
           {d.dateline && <p><strong>{d.dateline}</strong></p>}
-          <div className="wrapany">{(d.body ?? []).map((b, i) => <p key={i}>{b.text}</p>)}</div>
+          {(d.body ?? []).map((b, i) => <p key={i} className={/https?:\/\/\S{16,}/.test(b.text ?? "") ? "wrapany" : undefined}>{b.text}</p>)}
         </>
       ) : (
         <>

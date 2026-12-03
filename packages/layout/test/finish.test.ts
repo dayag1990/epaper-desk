@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { chromium } from "playwright";
 import { LayoutSnapshotSchema } from "@epaper/core";
-import { LayoutEngine, bylineText, datelineText, dropcapAllowed, firstGrapheme, paperCss, renderPage } from "../src/index.js";
+import { LayoutEngine, autoPlan, bylineText, datelineText, dropcapAllowed, firstGrapheme, paperCss, renderPage } from "../src/index.js";
 import { tpl } from "./helpers.js";
 import { showcase } from "./finish-fixture.js";
 
@@ -157,5 +158,29 @@ describe("D4 snapshot of the finish", () => {
     expect(f.find((x) => x.id === "it_lead.image")).toMatchObject({ wrap: "alpha" });
     expect(f.find((x) => x.item === "it_quote" && x.role === "body")).toBeUndefined(); // the quote block prints no body
     expect(f.find((x) => x.item === "it_lead" && x.role === "caption")!.text).toContain("Jane Doe");
+  }, 60000);
+});
+
+describe("a bare web address in the copy", () => {
+  const URL_P = "https://social.example/Meera_Vantage/status/2128000000000000001";
+  it("breaks inside its own column instead of running over the next ones; other paragraphs are left alone", async () => {
+    const { doc, template, articles } = showcase();
+    const t = { ...doc, items: doc.items.map((i) => (i.id === "it_lead" ? { ...i, cols: 5, text: { ...i.text!, body: [i.text!.body[0]!, URL_P, ...i.text!.body.slice(1)] } } : i)) };
+    const r = renderPage(t, template, articles);
+    expect(r.html.match(/data-url="1"/g)).toHaveLength(1);
+    expect(renderPage(doc, template, articles).html).not.toContain("data-url");
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 1600, height: 1200 } });
+      await page.setContent(`<style>${r.css}\n.body p[data-url]{outline:0}</style>${r.html}`);
+      const [widest, column] = await page.evaluate(() => {
+        const p = document.querySelector("p[data-url]")!;
+        const range = document.createRange(); range.selectNodeContents(p);
+        const body = p.closest(".body") as HTMLElement, cs = getComputedStyle(body);
+        const n = Number(cs.columnCount), gap = parseFloat(cs.columnGap);
+        return [Math.max(...[...range.getClientRects()].map((x) => x.width)), (body.getBoundingClientRect().width - (n - 1) * gap) / n];
+      });
+      expect(widest).toBeLessThanOrEqual(column! + 1);
+    } finally { await browser.close(); }
   }, 60000);
 });

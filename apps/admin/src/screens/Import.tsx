@@ -33,7 +33,7 @@ function ImageBase({ api, s, reload }: Pick<ScreenProps, "api"> & { s: ImportSou
         <label className="grow">Image base URL<input value={value ?? s.image_base ?? ""} onChange={(e) => setValue(e.target.value)} placeholder="https://pictures.example/ani/" maxLength={1000} inputMode="url" /></label>
         <button disabled={busy}>Save image base URL</button>
       </div>
-      {!s.image_base && <p className="banner warn">No image base URL is set, so stories from this source come in without photos.</p>}
+      {!s.image_base && <p className="flash banner warn">No image base URL is set, so stories from this source come in without photos.</p>}
       <FlashBar flash={flash} />
     </form>
   );

@@ -107,6 +107,8 @@ const jumpLine = (j: NonNullable<PageItem["jump"]>, t: Template): string => {
   return j.page != null ? tpl.replace("{n}", String(j.page)) : j.role === "to" ? "Continued on the next page" : "Continued from the previous page";
 };
 
+const LONG_URL = /(?:https?:\/\/|www\.)\S{16,}/i;
+
 interface StoryCtx { lead: boolean; rowStart: boolean }
 function storyHtml(item: PageItem, span: number, articles: readonly Article[], t: Template, editable: boolean, cx: StoryCtx): string {
   const kind = item.kind;
@@ -143,12 +145,14 @@ function storyHtml(item: PageItem, span: number, articles: readonly Article[], t
     if (cut) cutHtml = cutoutHtml(item, src!, cap);
     else parts.push(cap ? figHtml(item, src, false, editable).replace('class="fig"', 'class="fig has-cap"') + cap : figHtml(item, src, false, editable));
   }
+  // a bare web address in the copy (a wire story's link, kept as text) may break anywhere: unbroken it runs over the next columns
+  const url = (p: string) => (LONG_URL.test(p) ? ' data-url="1"' : "");
   const pHtml = paras.map((p, i) => {
     if (i === 0 && dc) {
       const g = firstGrapheme(p);
-      return `<p><span class="dc">${esc(g)}</span>${esc(p.slice(g.length))}</p>`;
+      return `<p${url(p)}><span class="dc">${esc(g)}</span>${esc(p.slice(g.length))}</p>`;
     }
-    return i === 0 && dl && !dc ? `<p data-dl="${esc(dl)}">${esc(p)}</p>` : `<p>${esc(p)}</p>`;
+    return i === 0 && dl && !dc ? `<p data-dl="${esc(dl)}"${url(p)}>${esc(p)}</p>` : `<p${url(p)}>${esc(p)}</p>`;
   });
   parts.push(`<div class="body" data-style="${esc(st.body)}"${ed}>${cutHtml}${pHtml.join("")}</div>`);
   if (item.jump?.role === "to") parts.push(`<div class="jump to">${esc(jumpLine(item.jump, t))}</div>`);
