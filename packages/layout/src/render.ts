@@ -88,7 +88,8 @@ function cutoutHtml(item: PageItem, src: string, cap: string): string {
   return `<div class="cutbox" data-noedit="1">${fig}${cap ? cap.replace('class="cap"', 'class="cap cutcap"') : ""}</div>`;
 }
 
-const DASH_END = /[\u2014\u2013-]\s*$/;
+// a dateline that already ends in a dash or a colon ("New Delhi [India], December 3 (ANI):") is printed as it is
+const DASH_END = /[\u2014\u2013:-]\s*$/;
 /** The dateline as printed: "Riverton, 3 Nov" -> "Riverton, 3 Nov \u2014". Case is the CSS's job (small caps). */
 export function datelineText(d: string | null | undefined): string {
   const t = (d ?? "").replace(/\s+/g, " ").trim();

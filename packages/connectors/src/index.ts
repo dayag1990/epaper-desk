@@ -13,3 +13,5 @@ export * from "./wizard.js";
 export * from "./xmlguard.js";
 export * from "./safefetch.js";
 export * from "./imported.js";
+export * from "./detect.js";
+export * from "./ani.js";

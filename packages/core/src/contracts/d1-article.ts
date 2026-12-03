@@ -45,6 +45,8 @@ export const ArticleSchema = z.object({
   layout_hint: LayoutHintSchema.optional(),
   /** An imported feed item that carried only a short summary: laid out as a brief. */
   summary_only: z.boolean().optional(),
+  /** Why an imported story came without its photo, in plain words (ANI XML with no image base URL, or an unusable picture name). */
+  photo_note: z.string().optional(),
   published_at: IsoTime,
   updated_at: IsoTime,
   content_hash: z.string().regex(/^sha256:.+/, "must look like sha256:<hash>"),

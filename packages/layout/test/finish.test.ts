@@ -26,6 +26,7 @@ describe("ruled style: furniture order and rules", () => {
   it("byline text and dateline text are printed as the template says", () => {
     expect(datelineText("Riverton, 3 Nov")).toBe("Riverton, 3 Nov —");
     expect(datelineText("Riverton —")).toBe("Riverton —");
+    expect(datelineText("New Delhi [India], December 3 (ANI):")).toBe("New Delhi [India], December 3 (ANI):");
     expect(datelineText(null)).toBe("");
     expect(bylineText("Hannah Oakes", { finish: { byline_prefix: "By " } } as never)).toBe("By Hannah Oakes");
     expect(bylineText("By Hannah Oakes", { finish: { byline_prefix: "By " } } as never)).toBe("By Hannah Oakes");

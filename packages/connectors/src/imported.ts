@@ -56,24 +56,27 @@ const opt = (s: string | null | undefined, max: number) => (s == null ? s : text
 export const wordCount = (d: Pick<ArticleDraft, "body">) => d.body.reduce((n, b) => n + b.text.split(/\s+/).filter(Boolean).length, 0);
 
 export interface ImportOptions {
-  kind: "rss" | "cxml";
+  kind: "rss" | "cxml" | "ani";
   /** The credit line the editor typed, for example "Global Voices, CC BY 3.0". Printed with the author. */
   credit?: string | null;
 }
 
 /** Clean one imported draft: plain text only, web links only, summaries marked, credit kept. */
 export function cleanImported(d: ArticleDraft, o: ImportOptions): ArticleDraft {
-  const url = o.kind === "cxml" ? d.url : safeUrl(d.url);
+  // XML files carry no web link per story: their own made-up address stays
+  const url = o.kind === "rss" ? safeUrl(d.url) : d.url;
+  // a wire story's deck, dateline, caption and tag list run longer than a feed's: nothing normal in an ANI file is cut
+  const max = o.kind === "ani" ? { subhead: 1000, byline: 200, dateline: 120, section: 60, tags: 50, caption: 1000 } : { subhead: 400, byline: 120, dateline: 80, section: 40, tags: 20, caption: 300 };
   if (!url) throw new RejectError("This story has no ordinary web link (http or https), so it was left out.");
   const headline = text(d.headline, 300);
   if (!headline) throw new RejectError("This story has no headline.");
   const body = d.body.map((b) => ({ t: b.t, text: text(b.text, 20_000) })).filter((b) => b.text);
   if (!body.length) throw new RejectError("This story has no text.");
   const credit = opt(o.credit, 120) || null;
-  let subhead = opt(d.subhead, 400);
+  let subhead = opt(d.subhead, max.subhead);
   // a feed's long excerpt only repeats the first paragraph: no standfirst then
   if (o.kind === "rss" && subhead && (subhead.length > 180 || /(\[…\]|\[\.\.\.\]|…|\.\.\.)$/.test(subhead))) subhead = null;
-  const author = opt(d.byline, 120);
+  const author = opt(d.byline, max.byline);
   const out: ArticleDraft = {
     ...d,
     url,
@@ -81,12 +84,12 @@ export function cleanImported(d: ArticleDraft, o: ImportOptions): ArticleDraft {
     subhead,
     kicker: opt(d.kicker, 80),
     byline: credit ? [author, credit].filter(Boolean).join(" · ") : author,
-    dateline: opt(d.dateline, 80),
-    section: text(d.section, 40).toLowerCase() || "news",
-    tags: d.tags.map((t) => text(t, 60)).filter(Boolean).slice(0, 20),
+    dateline: opt(d.dateline, max.dateline),
+    section: text(d.section, max.section).toLowerCase() || "news",
+    tags: d.tags.map((t) => text(t, 60)).filter(Boolean).slice(0, max.tags),
     body,
     // pictures that are not on the web (the file names inside an XML upload) cannot be fetched, so they are left out
-    images: d.images.filter((i) => safeUrl(i.src)).slice(0, 4).map((i) => ({ ...i, src: safeUrl(i.src)!, caption: opt(i.caption, 300), credit: opt(i.credit, 200) || credit })),
+    images: d.images.filter((i) => safeUrl(i.src)).slice(0, 4).map((i) => ({ ...i, src: safeUrl(i.src)!, caption: opt(i.caption, max.caption), credit: opt(i.credit, 200) || credit })),
   };
   const words = wordCount(out);
   if (o.kind === "rss" && words < SUMMARY_WORDS) {

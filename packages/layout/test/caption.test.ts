@@ -29,6 +29,19 @@ describe("splitCaption: the credit is the small run of the caption line", () => 
   });
 });
 
+describe("agency credits (ANI XML)", () => {
+  it("a caption that already ends by crediting the agency is not credited twice, and is not altered", () => {
+    for (const c of ["A minister (File Photo/ANI)", "A minister (ANI Photo)", "A minister (ANI)", "A minister (Photo/ANI)."])
+      expect(splitCaption(c, "ANI")).toEqual({ text: c, credit: "" });
+  });
+  it("otherwise the credit is printed after the caption, and a word that merely holds the letters stays whole", () => {
+    expect(splitCaption("A minister", "ANI")).toEqual({ text: "A minister", credit: "ANI" });
+    expect(splitCaption("A minister · ANI", "ANI")).toEqual({ text: "A minister", credit: "ANI" });
+    for (const c of ["ANIMALS at the fair", "An ANI reporter at the site", "The minister (centre) speaks to ANI"])
+      expect(splitCaption(c, "ANI")).toEqual({ text: c, credit: "ANI" });
+  });
+});
+
 const withCaption = (a: Article, caption: string | null, credit: string | null = null): Article => ({ ...a, images: a.images.map((i) => ({ ...i, caption, credit })) });
 
 describe("caption line in the page", () => {

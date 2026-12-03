@@ -15,12 +15,33 @@ const CREDIT_LABEL = /(?:^|[\s]*[·•|—–]\s*|\s{2,}|\s+)((?:Photo|Photograp
 
 const tidy = (s: string): string => s.replace(/\s+/g, " ").trim().replace(/^[·•|—–:,;\s]+|[·•|—–:,;\s]+$/gu, "");
 
+/**
+ * Where the caption repeats the separately given credit, or -1. Only a whole word counts ("ANIMAL" is not "ANI"), and a
+ * short agency credit ("ANI", "PTI") counts only when it is set off at the very end ("... · ANI"): "(Photo/ANI)" or
+ * "an ANI reporter" stay as written.
+ */
+function repeatAt(cap: string, cr: string): number {
+  const at = cap.lastIndexOf(cr);
+  if (at < 0) return -1;
+  const before = cap.slice(0, at), after = cap.slice(at + cr.length);
+  if (/[\p{L}\p{N}]$/u.test(before) || /^[\p{L}\p{N}]/u.test(after)) return -1;
+  if (cr.length <= 5 && !(/(^|[·•|—–])\s*$/.test(before) && /^[\s·•|—–.]*$/.test(after))) return -1;
+  return at;
+}
+
+/** "... (File Photo/ANI)", "(ANI Photo)": the caption already ends by crediting this agency, so a second "· ANI" would be silly. */
+function endsWithAgency(cap: string, cr: string): boolean {
+  const inside = cr.length <= 5 ? /\(([^()]*)\)\s*\.?$/.exec(cap)?.[1] : undefined;
+  return !!inside && inside.split(/[^\p{L}\p{N}]+/u).includes(cr) && (inside.trim() === cr || /\/|photo|pic|image|grab/i.test(inside));
+}
+
 export function splitCaption(caption: string | null | undefined, credit?: string | null): CaptionParts {
   const cap = (caption ?? "").replace(/\s+/g, " ").trim();
   const cr = (credit ?? "").replace(/\s+/g, " ").trim();
   if (cr) {
+    if (endsWithAgency(cap, cr)) return { text: cap, credit: "" };
     // the credit is given separately; if the caption repeats it, print it once
-    const at = cap.indexOf(cr);
+    const at = repeatAt(cap, cr);
     const text = at >= 0 ? tidy(cap.slice(0, at) + cap.slice(at + cr.length)) : tidy(cap);
     return { text, credit: cr };
   }
